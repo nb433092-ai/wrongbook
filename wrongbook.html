@@ -550,6 +550,22 @@ input[type=file]{padding:8px;background:#fafafa}
     return '';
   }
 
+  // 清洗识别文本：去掉「【例题 1】」这类前缀、开头编号、选项尾部多余标点
+  function cleanOcrStem(s) {
+    if (!s) return '';
+    var t = String(s);
+    t = t.replace(/^\s*【\s*(?:例题|例|题目|题)\s*\d*\s*】\s*/g, '');
+    t = t.replace(/^\s*(?:例题|例)\s*\d+\s*[：:、.．]?\s*/g, '');
+    t = t.replace(/^\s*\d+\s*[.、．]\s*/, '');
+    t = t.replace(/[ \t]+$/gm, '');
+    return t.trim();
+  }
+
+  function cleanOcrOption(s) {
+    if (!s) return '';
+    return String(s).replace(/\s*[；;，,。.、]\s*$/g, '').trim();
+  }
+
   function todayStr() {
     var d = new Date();
     var p = function (n) { return String(n).padStart(2, '0'); };
@@ -1370,13 +1386,15 @@ input[type=file]{padding:8px;background:#fafafa}
           return ocrStem(fullName).then(function (res) {
             if (res && res.ok && res.stem) {
               if (!data.stem) {
-                data.stem = res.stem;
+                data.stem = cleanOcrStem(res.stem);
                 if (res.warnings && res.warnings.length) {
                   toast('识别完成，但' + res.warnings.join('；'), 'err');
                 }
               }
               if (res.options && res.options.length) {
-                data.options = res.options;
+                data.options = res.options.map(function (o) {
+                  return { label: o.label, text: cleanOcrOption(o.text) };
+                });
               } else {
                 // 题干有了但一个选项都没有：把返回内容留下来，保存后弹窗给人看
                 window.__ocrDbg = res;
