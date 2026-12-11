@@ -1323,7 +1323,12 @@ input[type=file]{padding:8px;background:#fafafa}
                   toast('识别完成，但' + res.warnings.join('；'), 'err');
                 }
               }
-              if (res.options && res.options.length) data.options = res.options;
+              if (res.options && res.options.length) {
+                data.options = res.options;
+              } else {
+                // 题干有了但一个选项都没有：把返回内容留下来，保存后弹窗给人看
+                window.__ocrDbg = res;
+              }
               if (res.figures && res.figures.length) data.figures = res.figures;
             } else if (res && (res.error === 'DAILY_LIMIT' || res.error === 'GLOBAL_LIMIT')) {
               toast('今天识别次数用完了，可以手动填题干', 'err');
