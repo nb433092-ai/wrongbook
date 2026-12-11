@@ -446,6 +446,18 @@ input[type=file]{padding:8px;background:#fafafa}
     });
   }
 
+  function showOcrDebug(res) {
+    var txt = '';
+    try { txt = (typeof res.debug === 'string') ? res.debug : JSON.stringify(res); } catch (e) { txt = String(res && res.error); }
+    var head = res && res.ok ? '识别没有取到题干' : ('识别失败：' + (res && res.error ? res.error : '未知'));
+    var html = '';
+    html += '<div class="modal-head"><h3>' + esc(head) + '</h3><button class="btn tiny" data-action="close-modal">关闭</button></div>';
+    html += '<p class="muted small">把下面这段整段复制发给技术，用来定位问题。里面没有密钥。</p>';
+    html += '<textarea id="ocrDbg" rows="12" style="font-size:12px">' + esc(txt) + '</textarea>';
+    html += '<button class="btn primary block" data-action="copy-dbg">一键复制</button>';
+    showModal(html);
+  }
+
   function loadImage(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -1166,6 +1178,8 @@ input[type=file]{padding:8px;background:#fafafa}
               }
             } else if (res && (res.error === 'DAILY_LIMIT' || res.error === 'GLOBAL_LIMIT')) {
               toast('今天识别次数用完了，可以手动填题干', 'err');
+            } else if (res) {
+              window.__ocrDbg = res;
             }
             return null;
           });
@@ -1183,6 +1197,11 @@ input[type=file]{padding:8px;background:#fafafa}
         return refreshCurrent();
       }).then(function () {
         toast(isStudent ? '已保存' : ('已加到 ' + ids.length + ' 个学生'));
+        if (window.__ocrDbg) {
+          var _dbg = window.__ocrDbg;
+          window.__ocrDbg = null;
+          setTimeout(function () { showOcrDebug(_dbg); }, 350);
+        }
       }).catch(function (err) {
         toast(friendly(err), 'err');
         var b = document.getElementById('addSubmit');
@@ -2150,6 +2169,15 @@ input[type=file]{padding:8px;background:#fafafa}
       if (a === 'reset-tpin') { openResetTeacherPin(el.getAttribute('data-id'), el.getAttribute('data-code')); return; }
       if (a === 'toggle-teacher') { doToggleTeacher(el.getAttribute('data-id'), el.getAttribute('data-active') === '1'); return; }
       if (a === 'save-name') { doSaveStudentName(el.getAttribute('data-id')); return; }
+      if (a === 'copy-dbg') {
+        var ta = document.getElementById('ocrDbg');
+        if (ta) {
+          ta.focus(); ta.select();
+          try { document.execCommand('copy'); toast('已复制'); }
+          catch (e) { toast('请手动全选复制', 'err'); }
+        }
+        return;
+      }
       if (a === 'open-paper') { openPaper(); return; }
       if (a === 'export-zip') { doExportZip(el); return; }
       if (a === 'back-paper') { S.view = 'paper'; render(); return; }

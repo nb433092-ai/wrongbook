@@ -286,7 +286,8 @@ Deno.serve(async (req: Request) => {
       warnings: cleaned.warnings,
       task_id: taskId,
     };
-    if (DEBUG) out.debug = JSON.stringify(data).slice(0, 4000);
+    // 解析不出题干时，把百度原文带回去，方便一次性定位字段名
+    if (DEBUG || !cleaned.stem) out.debug = JSON.stringify(data).slice(0, 12000);
     return json(out);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
