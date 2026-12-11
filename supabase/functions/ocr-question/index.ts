@@ -1,17 +1,22 @@
 // Supabase Edge Function: ocr-question
-// 作用：把已经上传到 wrongbook-images 桶的一张题目照片，交给百度「切题与识别（多模态）」
-//      识别成带 LaTeX 的题干，返回给前端填进输入框。
+// 把 wrongbook-images 桶里的一张题目照片交给百度「切题与识别（多模态）」，返回带 LaTeX 的题干。
 //
-// 部署：
-//   supabase functions deploy ocr-question
-// 密钥（刘秀本人在控制台填，不进代码）：
-//   supabase secrets set BAIDU_API_KEY=xxx BAIDU_SECRET_KEY=yyy
+// 部署：在 Supabase 控制台 Functions → ocr-question → Code 里全选替换本文件，点 Deploy
+// 密钥：Project Settings → Edge Functions → Secrets
+//   BAIDU_API_KEY / BAIDU_SECRET_KEY（刘秀本人填）
+//   OCR_DEBUG=1（可选，返回百度原文便于排查）
 //
-// 依赖的数据库对象（见同批 SQL）：
-//   public.whoami(p_token uuid)                          —— 校验前端 token
-//   public.ocr_bump(p_key text, p_day date, p_limit int) —— 每日计数与限流
+// 依赖数据库对象：
+//   public.whoami(p_token uuid)、public.ocr_bump(p_key text, p_day date, p_limit int)
 //
-// 注意：Supabase 会自动注入 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY。
+// 真实返回结构（2026-12-11 实测）：
+//   result.status = "Success"
+//   result.qus_result[].qus_elements.qus_words     题干
+//   result.qus_result[].qus_elements.qus_choices[] 选项（choices_label / choices_text / choices_box）
+//   result.qus_result[].qus_elements.qus_media[]   配图（qus_media_location = [x,y,w,h]）
+//   result.qus_result[].qus_elements.subQs[]       小问
+//   result.qus_result[].location.qus_location      整块位置
+//   result.task_id
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -20,32 +25,30 @@ const BAIDU_SECRET_KEY = Deno.env.get("BAIDU_SECRET_KEY") ?? "";
 const DEBUG = Deno.env.get("OCR_DEBUG") === "1";
 
 const BUCKET = "wrongbook-images";
-const DAILY_PER_USER = 20;   // 每个学生每天最多 20 次
-const DAILY_GLOBAL = 200;    // 全局每天最多 200 次
-const MAX_BYTES = 10 * 1024 * 1024; // 百度单次 image base64 上限 10MB
+const DAILY_PER_USER = 20;
+const DAILY_GLOBAL = 200;
+const MAX_BYTES = 10 * 1024 * 1024;
 const POLL_INTERVAL_MS = 5000;
-const POLL_MAX = 12;         // 5s × 12 ≈ 60s，留出余量给 Edge Function 超时
+const POLL_MAX = 12;
 
-const CORS: Record<string, string> = {
+const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-function json(body: unknown, status = 200): Response {
+function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" },
   });
 }
 
-function today(): string {
-  // 以北京时间切日
-  const now = new Date(Date.now() + 8 * 3600 * 1000);
-  return now.toISOString().slice(0, 10);
+function today() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-async function rpc(name: string, args: unknown): Promise<any> {
+async function rpc(name, args) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: {
@@ -56,35 +59,30 @@ async function rpc(name: string, args: unknown): Promise<any> {
     body: JSON.stringify(args),
   });
   const text = await res.text();
-  let data: any = null;
+  let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) throw new Error(`RPC_${name}: ${typeof data === "string" ? data : JSON.stringify(data)}`);
   return data;
 }
 
-// ---------- 百度 access_token（模块级缓存，冷启动后复用） ----------
-let tokenCache: { value: string; expiresAt: number } = { value: "", expiresAt: 0 };
+let tokenCache = { value: "", expiresAt: 0 };
 
-async function baiduToken(): Promise<string> {
+async function baiduToken() {
   const now = Date.now();
   if (tokenCache.value && now < tokenCache.expiresAt) return tokenCache.value;
-
   const url = new URL("https://aip.baidubce.com/oauth/2.0/token");
   url.searchParams.set("grant_type", "client_credentials");
   url.searchParams.set("client_id", BAIDU_API_KEY);
   url.searchParams.set("client_secret", BAIDU_SECRET_KEY);
-
   const res = await fetch(url.toString(), { method: "POST" });
   const data = await res.json();
-  if (!data.access_token) {
-    throw new Error("BAIDU_TOKEN_FAILED: " + JSON.stringify(data).slice(0, 300));
-  }
+  if (!data.access_token) throw new Error("BAIDU_TOKEN_FAILED: " + JSON.stringify(data).slice(0, 200));
   const ttl = Math.min(Number(data.expires_in) || 2592000, 2592000);
   tokenCache = { value: data.access_token, expiresAt: now + (ttl - 3600) * 1000 };
   return tokenCache.value;
 }
 
-function toBase64(bytes: Uint8Array): string {
+function toBase64(bytes) {
   let bin = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -93,27 +91,23 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-// ---------- 百度接口 ----------
-async function createTask(imageB64: string): Promise<string> {
+async function createTask(imageB64) {
   const token = await baiduToken();
   const res = await fetch(
     `https://aip.baidubce.com/rest/2.0/ocr/v1/paper_cut_edu_vlm/create_task?access_token=${encodeURIComponent(token)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // 注意：image 已是 base64 字符串，不要再 urlencode 一次（实测会报 216201 image format error）
       body: JSON.stringify({ image: imageB64, only_split: false }),
     },
   );
   const data = await res.json();
-  const taskId = data?.result?.task_id ?? data?.task_id;
-  if (!taskId) {
-    throw new Error("BAIDU_CREATE_FAILED: " + JSON.stringify(data).slice(0, 400));
-  }
+  const taskId = (data && data.result && data.result.task_id) || (data && data.task_id);
+  if (!taskId) throw new Error("BAIDU_CREATE_FAILED: " + JSON.stringify(data).slice(0, 300));
   return taskId;
 }
 
-async function getResult(taskId: string): Promise<any> {
+async function getResult(taskId) {
   const token = await baiduToken();
   const res = await fetch(
     `https://aip.baidubce.com/rest/2.0/ocr/v1/paper_cut_edu_vlm/get_result?access_token=${encodeURIComponent(token)}`,
@@ -126,126 +120,104 @@ async function getResult(taskId: string): Promise<any> {
   return await res.json();
 }
 
-async function pollUntilDone(taskId: string): Promise<any> {
+async function pollUntilDone(taskId) {
   for (let i = 0; i < POLL_MAX; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
     const data = await getResult(taskId);
-    const status = data?.result?.status ?? data?.status;
+    const status = data && data.result && data.result.status;
     if (status === "Success") return data;
-    if (status === "Failed") throw new Error("OCR_FAILED: " + JSON.stringify(data).slice(0, 400));
-    // Pending / Running → 继续轮询
+    if (status === "Failed") throw new Error("OCR_FAILED: " + JSON.stringify(data).slice(0, 300));
   }
   throw new Error("OCR_TIMEOUT");
 }
 
-// ---------- 清洗：把百度返回整理成 {stem, options, figures} ----------
-// 说明：这一段是唯一依赖百度真实返回结构的地方。字段名按交接文档与实测样例写，
-//      并做了多重兜底；若实际返回不同，只需改这一个函数。
-function textOf(v: any): string {
+function textOf(v) {
   if (v == null) return "";
   if (typeof v === "string") return v;
   if (Array.isArray(v)) return v.map(textOf).join("");
-  if (typeof v === "object") return textOf(v.text ?? v.content ?? v.word ?? "");
   return String(v);
 }
 
-function mediaOf(el: any): Array<{ loc: number[] }> {
-  const out: Array<{ loc: number[] }> = [];
-  const push = (m: any) => {
-    const loc = m?.qus_media_location ?? m?.location ?? m?.bbox;
-    if (Array.isArray(loc) && loc.length === 4) out.push({ loc: loc.map(Number) });
-  };
-  if (Array.isArray(el?.qus_media)) el.qus_media.forEach(push);
-  if (Array.isArray(el?.qus_elements)) {
-    el.qus_elements.forEach((e: any) => {
-      if (Array.isArray(e?.qus_media)) e.qus_media.forEach(push);
-    });
-  }
-  return out;
-}
+// 把百度返回整理成 {stem, options, figures, subqs, warnings}
+function cleanResult(data) {
+  const result = (data && data.result) || {};
+  const blocks = Array.isArray(result.qus_result) ? result.qus_result : [];
 
-function bboxOf(v: any): number[] | null {
-  const b = v?.qus_location ?? v?.location ?? v?.bbox;
-  return Array.isArray(b) && b.length === 4 ? b.map(Number) : null;
-}
+  const parsed = blocks.map((b) => {
+    const el = b.qus_elements || {};
+    const words = textOf(el.qus_words).trim();
+    const choices = Array.isArray(el.qus_choices) ? el.qus_choices : [];
+    const media = Array.isArray(el.qus_media) ? el.qus_media : [];
+    const subQs = Array.isArray(el.subQs) ? el.subQs : [];
+    const loc = (b.location && b.location.qus_location) || null;
+    return {
+      words,
+      choices: choices.map((c, i) => ({
+        label: textOf(c.choices_label) || String.fromCharCode(65 + i),
+        text: textOf(c.choices_text).trim(),
+        box: Array.isArray(c.choices_box) ? c.choices_box : null,
+      })),
+      media: media
+        .map((m) => m.qus_media_location)
+        .filter((l) => Array.isArray(l) && l.length === 4),
+      subQs,
+      loc,
+    };
+  });
 
-function cleanResult(data: any) {
-  const list: any[] = data?.result?.qus_result ?? data?.qus_result ?? [];
-  const blocks = list.map((raw: any) => ({
-    stem: textOf(raw?.qus_stem ?? raw?.stem ?? raw?.content ?? raw?.text),
-    options: (raw?.qus_options ?? raw?.options ?? []).map((o: any, i: number) => ({
-      label: String(o?.label ?? String.fromCharCode(65 + i)),
-      text: textOf(o?.text ?? o?.content ?? ""),
-      media: mediaOf(o),
-    })),
-    media: mediaOf(raw),
-    bbox: bboxOf(raw),
-  }));
-
-  // 合并块：上一块有题干无选项、当前块只有选项、横向重叠≥50%、竖直间距 ≤ 图高 3/4
-  const merged: typeof blocks = [];
-  for (const b of blocks) {
+  // 合并：上一块有题干无选项，当前块只有选项 → 并入上一块
+  const merged = [];
+  for (const b of parsed) {
     const prev = merged[merged.length - 1];
-    if (
-      prev && prev.stem && prev.options.length === 0 && prev.media.length === 0 &&
-      b.stem === "" && b.options.length > 0 &&
-      prev.bbox && b.bbox && overlapsX(prev.bbox, b.bbox) && gapOk(prev.bbox, b.bbox)
-    ) {
-      prev.options = b.options;
+    const onlyChoices = !b.words && b.choices.length > 0;
+    if (prev && prev.words && prev.choices.length === 0 && onlyChoices && okMerge(prev.loc, b.loc)) {
+      prev.choices = b.choices;
       prev.media = prev.media.concat(b.media);
+      prev.subQs = prev.subQs.concat(b.subQs);
       continue;
     }
     merged.push(b);
   }
 
-  // 只有选项没有题干 → 打 warning，不硬塞
-  const warnings: string[] = [];
+  const warnings = [];
   const kept = merged.filter((b) => {
-    if (!b.stem && b.options.length) { warnings.push("孤儿选项块已丢弃"); return false; }
-    return b.stem || b.media.length;
+    if (!b.words && b.choices.length) { warnings.push("丢弃了一个只有选项、没有题干的块"); return false; }
+    return b.words.length > 0 || b.media.length > 0;
   });
 
-  const stemParts = kept.filter((b) => b.stem).map((b) => b.stem);
-  const stem = stemParts.join("\n");
-  const options = kept.flatMap((b) => b.options);
-  const figures = kept.flatMap((b) => b.media).map((m, i) => ({ index: i, bbox: m.loc }));
+  const stem = kept.filter((b) => b.words).map((b) => b.words).join("\n");
+  const options = kept.flatMap((b) => b.choices);
+  const figures = kept.flatMap((b) => b.media).map((loc, i) => ({ index: i, bbox: loc }));
+  const subqs = kept.flatMap((b) => b.subQs);
 
-  if (stem.replace(/\s/g, "").length < 8) warnings.push("题干过短，可能是拍错了东西");
+  if (stem.replace(/\s/g, "").length < 8) warnings.push("题干过短，可能拍错了内容");
 
-  return { stem, options, figures, warnings };
+  return { stem, options, figures, subqs, warnings };
 }
 
-function overlapsX(a: number[], b: number[]): boolean {
+function okMerge(a, b) {
+  if (!a || !b) return true; // 没有位置信息时宁可合并
   const [ax, , aw] = a;
   const [bx, , bw] = b;
-  const left = Math.max(ax, bx);
-  const right = Math.min(ax + aw, bx + bw);
-  const inter = Math.max(0, right - left);
+  const inter = Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx));
   const minW = Math.min(aw, bw) || 1;
-  return inter / minW >= 0.5;
+  if (inter / minW < 0.5) return false;
+  const gap = b[1] - (a[1] + a[3]);
+  if (gap < 0) return true;
+  return gap <= a[3] * 0.75;
 }
 
-function gapOk(a: number[], b: number[]): boolean {
-  const ay = a[1], ah = a[3];
-  const by = b[1];
-  const gap = by - (ay + ah);
-  if (gap < 0) return true; // 重叠视为同一区域
-  return gap <= ah * 0.75;
-}
-
-// ---------- 主入口 ----------
-Deno.serve(async (req: Request) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
 
-  let body: any;
+  let body;
   try { body = await req.json(); } catch { return json({ ok: false, error: "BAD_JSON" }, 400); }
 
-  const imagePath = String(body?.image_path ?? "");
-  const token = String(body?.token ?? "");
+  const imagePath = String((body && body.image_path) || "");
+  const token = String((body && body.token) || "");
   if (!imagePath || !token) return json({ ok: false, error: "MISSING_PARAMS" }, 400);
-  if (!imagePath.startsWith("std/") && !/^\d+\//.test(imagePath)) {
-    // 只接受桶内相对路径，禁止外部 URL
+  if (!/^\d+\//.test(imagePath) && !imagePath.startsWith("std/")) {
     return json({ ok: false, error: "BAD_PATH" }, 400);
   }
   if (!BAIDU_API_KEY || !BAIDU_SECRET_KEY) {
@@ -253,40 +225,34 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    // 1. 校验 token（防滥用闸门，不能省）
     const who = await rpc("whoami", { p_token: token });
-    if (!who?.ok) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
+    if (!who || !who.ok) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
 
-    // 4. 限流：先占额度，再干活
     const day = today();
     const userKey = "u:" + (who.student_id ?? who.teacher_id ?? "anon");
     const u = await rpc("ocr_bump", { p_key: userKey, p_day: day, p_limit: DAILY_PER_USER });
-    if (!u?.ok) return json({ ok: false, error: "DAILY_LIMIT", detail: "今天识别次数用完了" });
+    if (!u || !u.ok) return json({ ok: false, error: "DAILY_LIMIT", detail: "今天识别次数用完了" });
     const g = await rpc("ocr_bump", { p_key: "global", p_day: day, p_limit: DAILY_GLOBAL });
-    if (!g?.ok) return json({ ok: false, error: "GLOBAL_LIMIT", detail: "今日全站识别次数已用完" });
+    if (!g || !g.ok) return json({ ok: false, error: "GLOBAL_LIMIT", detail: "全站今日识别次数已用完" });
 
-    // 2. 下载图片（公开桶）
     const imgRes = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${imagePath}`);
     if (!imgRes.ok) return json({ ok: false, error: "IMAGE_NOT_FOUND" }, 404);
     const bytes = new Uint8Array(await imgRes.arrayBuffer());
     if (bytes.byteLength > MAX_BYTES) return json({ ok: false, error: "IMAGE_TOO_LARGE" }, 413);
 
-    // 3/4/5. 提交 → 轮询
     const taskId = await createTask(toBase64(bytes));
     const data = await pollUntilDone(taskId);
-
-    // 6. 清洗
     const cleaned = cleanResult(data);
 
-    const out: Record<string, unknown> = {
+    const out = {
       ok: true,
       stem: cleaned.stem,
       options: cleaned.options,
       figures: cleaned.figures,
+      subqs: cleaned.subqs,
       warnings: cleaned.warnings,
       task_id: taskId,
     };
-    // 解析不出题干时，把百度原文带回去，方便一次性定位字段名
     if (DEBUG || !cleaned.stem) out.debug = JSON.stringify(data).slice(0, 12000);
     return json(out);
   } catch (err) {
