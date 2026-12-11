@@ -1381,7 +1381,6 @@ input[type=file]{padding:8px;background:#fafafa}
           });
         }).then(function () {
           data.image_path = fullName;
-          if (!isStudent) return null;
           btn.textContent = '正在识别题干…';
           return ocrStem(fullName).then(function (res) {
             if (res && res.ok && res.stem) {

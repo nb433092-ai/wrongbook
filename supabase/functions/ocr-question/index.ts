@@ -25,8 +25,9 @@ const BAIDU_SECRET_KEY = Deno.env.get("BAIDU_SECRET_KEY") ?? "";
 const DEBUG = Deno.env.get("OCR_DEBUG") === "1";
 
 const BUCKET = "wrongbook-images";
-const DAILY_PER_USER = 20;
-const DAILY_GLOBAL = 200;
+// 限额可由 Secrets 覆盖：OCR_DAILY_USER / OCR_DAILY_GLOBAL
+const DAILY_PER_USER = Number(Deno.env.get("OCR_DAILY_USER") ?? "20") || 20;
+const DAILY_GLOBAL = Number(Deno.env.get("OCR_DAILY_GLOBAL") ?? "200") || 200;
 const MAX_BYTES = 10 * 1024 * 1024;
 const POLL_INTERVAL_MS = 5000;
 const POLL_MAX = 12;
@@ -229,7 +230,8 @@ Deno.serve(async (req) => {
     if (!who || !who.ok) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
 
     const day = today();
-    const userKey = "u:" + (who.student_id ?? who.teacher_id ?? "anon");
+    // 老师和学生分开计数，避免 id 撞号
+    const userKey = "u:" + (who.role || "x") + ":" + (who.student_id ?? who.teacher_id ?? "anon");
     const u = await rpc("ocr_bump", { p_key: userKey, p_day: day, p_limit: DAILY_PER_USER });
     if (!u || !u.ok) return json({ ok: false, error: "DAILY_LIMIT", detail: "今天识别次数用完了" });
     const g = await rpc("ocr_bump", { p_key: "global", p_day: day, p_limit: DAILY_GLOBAL });
