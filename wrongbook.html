@@ -1692,6 +1692,182 @@ input[type=file]{padding:8px;background:#fafafa}
     render();
   }
 
+  // ====== 导出（图片 + 清单）=======
+  var _crcTable = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(buf) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < buf.length; i++) c = _crcTable[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function zipStore(entries) {
+    var enc = new TextEncoder();
+    var parts = [];
+    var central = [];
+    var offset = 0;
+    var now = new Date();
+    var dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+    var dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+
+    entries.forEach(function (e) {
+      var nameBytes = enc.encode(e.name);
+      var data = e.data;
+      var crc = crc32(data);
+
+      var lh = new Uint8Array(30 + nameBytes.length);
+      var dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true);
+      dv.setUint16(10, dosTime, true);
+      dv.setUint16(12, dosDate, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true);
+      dv.setUint32(22, data.length, true);
+      dv.setUint16(26, nameBytes.length, true);
+      dv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      parts.push(lh, data);
+
+      var ch = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      central.push(ch);
+
+      offset += lh.length + data.length;
+    });
+
+    var cdStart = offset;
+    var cdSize = 0;
+    central.forEach(function (c) { parts.push(c); cdSize += c.length; });
+
+    var eocd = new Uint8Array(22);
+    var ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, cdStart, true);
+    ev.setUint16(20, 0, true);
+    parts.push(eocd);
+
+    return new Blob(parts, { type: 'application/zip' });
+  }
+
+  function doExportZip(btn) {
+    var picked = [];
+    for (var k in S.sel) { if (S.sel[k]) picked.push(k); }
+    var qs = picked.length
+      ? (S.questions || []).filter(function (q) { return picked.indexOf(q.id) >= 0; })
+      : paperPool();
+    if (!qs.length) { toast('没有可导出的题目', 'err'); return; }
+
+    var byId = {};
+    (S.students || []).forEach(function (st) { byId[String(st.id)] = st; });
+
+    var manifest = {
+      exported_at: new Date().toISOString(),
+      system: 'wrongbook-v1',
+      storage_base: SUPABASE_URL + '/storage/v1/object/public/' + BUCKET + '/',
+      students: (S.students || []).map(function (st) {
+        return { id: st.id, code: st.code, name: st.name || null };
+      }),
+      questions: qs.map(function (q) {
+        var st = byId[String(q.student_id)] || {};
+        return {
+          id: q.id,
+          student_id: q.student_id,
+          student_code: st.code || null,
+          subject: q.subject,
+          chapter: q.chapter,
+          section: q.section,
+          stem: q.stem || '',
+          my_answer: q.my_answer || '',
+          correct_answer: q.correct_answer || '',
+          analysis: q.analysis || '',
+          error_type: q.error_type,
+          level: q.level,
+          source: q.source,
+          image_path: q.image_path || null,
+          thumb_path: q.image_path ? thumbPathOf(q.image_path) : null,
+          status: q.status,
+          created_at: q.created_at
+        };
+      })
+    };
+
+    var entries = [];
+    entries.push({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
+
+    var jobs = manifest.questions.filter(function (q) { return q.image_path; });
+    var failed = [];
+    var idx = 0;
+    if (btn) { btn.disabled = true; btn.textContent = '导出中 0/' + jobs.length; }
+
+    function next() {
+      if (idx >= jobs.length) return Promise.resolve();
+      var q = jobs[idx];
+      idx++;
+      if (btn) btn.textContent = '导出中 ' + idx + '/' + jobs.length;
+      return fetch(imgUrl(q.image_path)).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) {
+        entries.push({ name: 'images/' + q.image_path, data: new Uint8Array(buf) });
+      }).catch(function () {
+        failed.push(q.image_path);
+      }).then(next);
+    }
+
+    next().then(function () {
+      var blob = zipStore(entries);
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      var d = new Date();
+      var fname = '错题导出-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+        '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.zip';
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+      toast('已导出 ' + qs.length + ' 道题' + (failed.length ? ('，' + failed.length + ' 张图下载失败（清单里仍有记录）') : ''));
+      if (btn) { btn.disabled = false; btn.textContent = '导出'; }
+    }).catch(function (err) {
+      toast('导出失败：' + friendly(err), 'err');
+      if (btn) { btn.disabled = false; btn.textContent = '导出'; }
+    });
+  }
+
   // ====== 组卷 ======
   function openPaper() {
     S.sel = {};
@@ -1726,7 +1902,7 @@ input[type=file]{padding:8px;background:#fafafa}
     html += '<div class="topbar">';
     html += '<button class="btn tiny" data-action="back-teacher">← 返回</button>';
     html += '<strong>组卷</strong>';
-    html += '<div class="right"><button class="btn tiny primary" data-action="make-paper">生成试卷</button></div>';
+    html += '<div class="right"><button class="btn tiny" id="exportBtn" data-action="export-zip">导出</button><button class="btn tiny primary" data-action="make-paper">生成试卷</button></div>';
     html += '</div>';
 
     html += '<div class="wrap">';
@@ -1936,6 +2112,7 @@ input[type=file]{padding:8px;background:#fafafa}
       if (a === 'toggle-teacher') { doToggleTeacher(el.getAttribute('data-id'), el.getAttribute('data-active') === '1'); return; }
       if (a === 'save-name') { doSaveStudentName(el.getAttribute('data-id')); return; }
       if (a === 'open-paper') { openPaper(); return; }
+      if (a === 'export-zip') { doExportZip(el); return; }
       if (a === 'back-paper') { S.view = 'paper'; render(); return; }
       if (a === 'make-paper') { openMakePaper(); return; }
       if (a === 'paper-build') { doBuildPaper(); return; }
