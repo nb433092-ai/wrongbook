@@ -422,6 +422,30 @@ input[type=file]{padding:8px;background:#fafafa}
     });
   }
 
+  // 调 Edge Function 识别题干；任何失败都返回 {ok:false}，绝不抛异常打断保存
+  function ocrStem(imagePath) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 65000) : null;
+    return fetch(SUPABASE_URL + '/functions/v1/ocr-question', {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ image_path: imagePath, token: S.token }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      return r.text();
+    }).then(function (t) {
+      if (timer) clearTimeout(timer);
+      try { return JSON.parse(t); } catch (e) { return { ok: false, error: 'BAD_RESPONSE' }; }
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      return { ok: false, error: 'NETWORK' };
+    });
+  }
+
   function loadImage(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -1130,6 +1154,21 @@ input[type=file]{padding:8px;background:#fafafa}
           });
         }).then(function () {
           data.image_path = fullName;
+          if (!isStudent) return null;
+          btn.textContent = '正在识别题干…';
+          return ocrStem(fullName).then(function (res) {
+            if (res && res.ok && res.stem) {
+              if (!data.stem) {
+                data.stem = res.stem;
+                if (res.warnings && res.warnings.length) {
+                  toast('识别完成，但' + res.warnings.join('；'), 'err');
+                }
+              }
+            } else if (res && (res.error === 'DAILY_LIMIT' || res.error === 'GLOBAL_LIMIT')) {
+              toast('今天识别次数用完了，可以手动填题干', 'err');
+            }
+            return null;
+          });
         });
       }
 
