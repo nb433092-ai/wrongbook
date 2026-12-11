@@ -153,6 +153,10 @@ input[type=file]{padding:8px;background:#fafafa}
   .wrap{padding:0!important;max-width:none}
   .q-item{page-break-inside:avoid}
 }
+.opts{margin:8px 0 0}
+.opt{display:flex;gap:6px;margin:5px 0;font-size:15px;line-height:1.6}
+.opt-l{flex:none;color:#6b7280;min-width:22px}
+.opt-t{flex:1;min-width:0}
 /* 标准错题集版式 */
 .paper-std{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin-top:14px;color:#111827}
 .paper-std .ph{display:flex;justify-content:space-between;font-size:12px;color:#6b7280;border-bottom:1px solid #e5e7eb;padding-bottom:6px;margin-bottom:16px}
@@ -479,6 +483,19 @@ input[type=file]{padding:8px;background:#fafafa}
       }
     }
     return out;
+  }
+
+  function optionsHtml(q) {
+    var list = (q && q.options) || [];
+    if (!list.length) return '';
+    var h = '<div class="opts">';
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i] || {};
+      if (!o.text && !o.label) continue;
+      h += '<div class="opt"><span class="opt-l">' + esc(o.label || String.fromCharCode(65 + i)) + '.</span>' +
+        '<span class="opt-t">' + renderMath(o.text || '') + '</span></div>';
+    }
+    return h + '</div>';
   }
 
   function todayStr() {
@@ -1010,6 +1027,7 @@ input[type=file]{padding:8px;background:#fafafa}
       html += '<img class="detail-img" src="' + esc(imgUrl(q.image_path)) + '" data-action="zoom-image" data-src="' + esc(imgUrl(q.image_path)) + '" alt="题目图片">';
     }
     if (q.stem) html += '<div class="dl"><div class="k">题干</div><div class="v">' + renderMath(q.stem) + '</div></div>';
+    if (q.options && q.options.length) html += '<div class="dl"><div class="k">选项</div><div class="v">' + optionsHtml(q) + '</div></div>';
     html += row('我当时写的错误答案', q.my_answer);
     html += row('正确答案', q.correct_answer);
     html += row('解析', q.analysis);
@@ -1305,6 +1323,8 @@ input[type=file]{padding:8px;background:#fafafa}
                   toast('识别完成，但' + res.warnings.join('；'), 'err');
                 }
               }
+              if (res.options && res.options.length) data.options = res.options;
+              if (res.figures && res.figures.length) data.figures = res.figures;
             } else if (res && (res.error === 'DAILY_LIMIT' || res.error === 'GLOBAL_LIMIT')) {
               toast('今天识别次数用完了，可以手动填题干', 'err');
             } else if (res) {
@@ -2006,6 +2026,8 @@ input[type=file]{padding:8px;background:#fafafa}
           source: q.source,
           image_path: q.image_path || null,
           thumb_path: q.image_path ? thumbPathOf(q.image_path) : null,
+          options: q.options || [],
+          figures: q.figures || [],
           status: q.status,
           created_at: q.created_at
         };
@@ -2193,6 +2215,7 @@ input[type=file]{padding:8px;background:#fafafa}
       html += '<div class="qline"><span class="qtag">原错题' + (i + 1) + '</span>' +
         (q.source ? '<span class="qsrc">（题目来源：' + esc(q.source) + '）</span>' : '') + '</div>';
       if (q.stem) html += '<div class="qstem">' + renderMath(q.stem) + '</div>';
+      if (q.options && q.options.length) html += optionsHtml(q);
       if (q.image_path) html += '<img class="qphoto" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
       if (blankH) html += '<div class="qblank" style="height:' + blankH + 'px"></div>';
       html += '</div>';
