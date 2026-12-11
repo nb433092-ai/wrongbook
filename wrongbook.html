@@ -2268,6 +2268,7 @@ input[type=file]{padding:8px;background:#fafafa}
     qs.forEach(function (q, i) {
       html += '<div class="q-item">';
       html += '<div class="q-head"><div class="q-no">' + (i + 1) + '.</div><div class="q-stem">' + renderMath(q.stem || '') + '</div></div>';
+      if (q.options && q.options.length) html += optionsHtml(q);
       if (q.image_path) {
         html += '<img class="q-photo" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
       }
