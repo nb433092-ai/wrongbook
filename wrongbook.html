@@ -142,6 +142,7 @@ input[type=file]{padding:8px;background:#fafafa}
 .q-head{display:flex;gap:8px;align-items:flex-start}
 .q-no{font-weight:600;flex:none;min-width:26px}
 .q-stem{flex:1;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.qfig{max-width:100%;border:1px solid #eee;border-radius:6px;margin:8px 0;display:block;background:#fafafa}
 .q-photo{max-width:100%;max-height:70mm;border-radius:8px;margin:8px 0 0 34px;border:1px solid #eee;display:block}
 .q-blank{margin-left:34px;border:none}
 .q-ans{margin:10px 0 0 34px;background:#f8fafc;border-left:3px solid #93c5fd;padding:8px 12px;font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
@@ -496,6 +497,57 @@ input[type=file]{padding:8px;background:#fafafa}
         '<span class="opt-t">' + renderMath(o.text || '') + '</span></div>';
     }
     return h + '</div>';
+  }
+
+  // 从 URL 加载图片
+  function loadUrl(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('图片加载失败')); };
+      img.src = src;
+    });
+  }
+
+  // 按识别返回的 bbox 从原图裁出配图，替换占位 img
+  function hydrateFigures(root) {
+    if (!root) return;
+    var list = root.querySelectorAll('img.qfig');
+    Array.prototype.forEach.call(list, function (el) {
+      var src = el.getAttribute('data-src');
+      var bbox;
+      try { bbox = JSON.parse(el.getAttribute('data-bbox')); } catch (e) { return; }
+      if (!bbox || bbox.length !== 4) return;
+      loadUrl(src).then(function (img) {
+        var W = img.naturalWidth || img.width;
+        var H = img.naturalHeight || img.height;
+        var crop = {
+          x0: Math.max(0, bbox[0] / W),
+          y0: Math.max(0, bbox[1] / H),
+          x1: Math.min(1, (bbox[0] + bbox[2]) / W),
+          y1: Math.min(1, (bbox[1] + bbox[3]) / H)
+        };
+        var canvas = cropToCanvas(img, crop, 900);
+        el.src = canvas.toDataURL('image/jpeg', 0.92);
+        el.style.width = Math.round(Math.min(canvas.width, 520)) + 'px';
+      }).catch(function () {});
+    });
+  }
+
+  // 试卷里的图：有识别坐标就裁配图，没有就退回整张照片
+  function paperFigureHtml(q) {
+    if (q.figures && q.figures.length && q.image_path) {
+      return q.figures.map(function (f) {
+        var b = f && f.bbox ? f.bbox : null;
+        if (!b) return '';
+        return '<img class="qfig" data-src="' + esc(imgUrl(q.image_path)) + '" data-bbox="' + esc(JSON.stringify(b)) + '" alt="">';
+      }).join('');
+    }
+    if (q.image_path && (!q.stem || !q.figures || !q.figures.length)) {
+      return '<img class="q-photo" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
+    }
+    return '';
   }
 
   function todayStr() {
@@ -2221,7 +2273,7 @@ input[type=file]{padding:8px;background:#fafafa}
         (q.source ? '<span class="qsrc">（题目来源：' + esc(q.source) + '）</span>' : '') + '</div>';
       if (q.stem) html += '<div class="qstem">' + renderMath(q.stem) + '</div>';
       if (q.options && q.options.length) html += optionsHtml(q);
-      if (q.image_path) html += '<img class="qphoto" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
+      html += paperFigureHtml(q);
       if (blankH) html += '<div class="qblank" style="height:' + blankH + 'px"></div>';
       html += '</div>';
     });
@@ -2243,6 +2295,7 @@ input[type=file]{padding:8px;background:#fafafa}
     html += '<div class="pagefoot">' + esc(who) + ' · ' + dateStr + '</div>';
     html += '</div></div>';
     app.innerHTML = html;
+    hydrateFigures(app);
   }
 
   function renderPaperDoc() {
@@ -2269,9 +2322,7 @@ input[type=file]{padding:8px;background:#fafafa}
       html += '<div class="q-item">';
       html += '<div class="q-head"><div class="q-no">' + (i + 1) + '.</div><div class="q-stem">' + renderMath(q.stem || '') + '</div></div>';
       if (q.options && q.options.length) html += optionsHtml(q);
-      if (q.image_path) {
-        html += '<img class="q-photo" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
-      }
+      html += paperFigureHtml(q);
       if (blankH) html += '<div class="q-blank" style="height:' + blankH + 'px"></div>';
       if (S.paperWithAnswer) {
         html += '<div class="q-ans">';
@@ -2285,6 +2336,7 @@ input[type=file]{padding:8px;background:#fafafa}
 
     html += '</div></div>';
     app.innerHTML = html;
+    hydrateFigures(app);
   }
 
   // ====== 事件委托 ======
