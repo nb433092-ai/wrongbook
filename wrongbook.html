@@ -1364,7 +1364,10 @@ input[type=file]{padding:8px;background:#fafafa}
 
       var chain = Promise.resolve();
       if (file) {
-        var base = newImageBase(ownerId);
+        var imgOwner = isStudent
+          ? ownerId
+          : ((ids && ids.length) ? ids[0] : (preselect[0] || ownerId));
+        var base = newImageBase(imgOwner);
         var fullName = base + '.jpg';
         var thumbName = base + '-thumb.jpg';
         chain = loadImage(file).then(function (img) {
