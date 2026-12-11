@@ -352,6 +352,135 @@ input[type=file]{padding:8px;background:#fafafa}
     return !!(S.profile && S.profile.subject === '负责人');
   }
 
+  // ====== 行内公式：把 $...$ 转成 MathML（不依赖任何外部库）======
+  var MATH_SYMBOLS = {
+    Omega: 'Ω', omega: 'ω', mu: 'μ', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ',
+    lambda: 'λ', pi: 'π', Delta: 'Δ', rho: 'ρ', eta: 'η', sigma: 'σ', tau: 'τ',
+    varphi: 'φ', phi: 'φ', epsilon: 'ε', varepsilon: 'ε', chi: 'χ', psi: 'ψ',
+    times: '×', div: '÷', cdot: '·', pm: '±', mp: '∓', approx: '≈', neq: '≠',
+    ge: '≥', geq: '≥', le: '≤', leq: '≤', gg: '≫', ll: '≪', propto: '∝',
+    rightarrow: '→', to: '→', Rightarrow: '⇒', leftarrow: '←', leftrightarrow: '↔',
+    circ: '°', degree: '°', infty: '∞', angle: '∠', perp: '⊥', parallel: '∥',
+    sum: '∑', int: '∫', therefore: '∴', because: '∵'
+  };
+
+  function latexToMathML(src) {
+    var s = String(src);
+    var i = 0;
+
+    function skipSp() { while (i < s.length && /\s/.test(s[i])) i++; }
+
+    function parseArg() {
+      skipSp();
+      if (i >= s.length) return '';
+      if (s[i] === '{') {
+        i++;
+        var inner = parseList('}');
+        if (s[i] === '}') i++;
+        return '<mrow>' + inner + '</mrow>';
+      }
+      var a = parseAtom();
+      return '<mrow>' + a + '</mrow>';
+    }
+
+    function parseAtom() {
+      skipSp();
+      if (i >= s.length) return '';
+      var c = s[i];
+
+      if (c === '{') {
+        i++;
+        var inner = parseList('}');
+        if (s[i] === '}') i++;
+        return '<mrow>' + inner + '</mrow>';
+      }
+
+      if (c === '\\') {
+        i++;
+        var name = '';
+        if (i < s.length && /[a-zA-Z]/.test(s[i])) {
+          while (i < s.length && /[a-zA-Z]/.test(s[i])) { name += s[i]; i++; }
+        } else { name = s[i] || ''; i++; }
+
+        if (name === 'frac') { var fa = parseArg(); var fb = parseArg(); return '<mfrac>' + fa + fb + '</mfrac>'; }
+        if (name === 'sqrt') { var sx = parseArg(); return '<msqrt>' + sx + '</msqrt>'; }
+        if (name === 'text' || name === 'mathrm' || name === 'mbox') {
+          var t = parseArg();
+          return '<mtext>' + t.replace(/<[^>]*>/g, '') + '</mtext>';
+        }
+        if (name === 'left' || name === 'right') return '';
+        if (MATH_SYMBOLS[name]) return '<mo>' + MATH_SYMBOLS[name] + '</mo>';
+        return '<mtext>' + name + '</mtext>';
+      }
+
+      if (/[0-9]/.test(c)) {
+        var num = '';
+        while (i < s.length && /[0-9.]/.test(s[i])) { num += s[i]; i++; }
+        return '<mn>' + num + '</mn>';
+      }
+
+      if (/[a-zA-Z]/.test(c)) { i++; return '<mi>' + c + '</mi>'; }
+
+      i++;
+      return '<mo>' + esc(c) + '</mo>';
+    }
+
+    function parseList(endCh) {
+      var out = '';
+      while (i < s.length) {
+        skipSp();
+        if (endCh && s[i] === endCh) break;
+        if (s[i] === '^' || s[i] === '_') {
+          var op = s[i]; i++;
+          var arg = parseArg();
+          var base = '<mrow>' + out + '</mrow>';
+          out = (op === '^')
+            ? '<msup>' + base + arg + '</msup>'
+            : '<msub>' + base + arg + '</msub>';
+          continue;
+        }
+        out += parseAtom();
+      }
+      return out;
+    }
+
+    var mml = parseList(null);
+    if (!mml) return esc(src);
+    return '<math xmlns="http://www.w3.org/1998/Math/MathML" style="font-size:1.02em">' + mml + '</math>';
+  }
+
+  // 兜底：识别结果里有时 LaTeX 没有 $ 包着（裸的 R_{0}、S^{2}），单独处理
+  function renderBareMath(str) {
+    var re = /([A-Za-z])(_\{[^{}]*\}|\^\{[^{}]*\}|_[A-Za-z0-9]|\^[A-Za-z0-9])/g;
+    var out = '';
+    var last = 0;
+    var m;
+    while ((m = re.exec(str)) !== null) {
+      out += esc(str.slice(last, m.index));
+      try { out += latexToMathML(m[0]); } catch (e) { out += esc(m[0]); }
+      last = m.index + m[0].length;
+    }
+    out += esc(str.slice(last));
+    return out;
+  }
+
+  // 把普通文本里的 $...$ 渲染成公式，其余部分按 HTML 转义
+  function renderMath(text) {
+    if (text === null || text === undefined) return '';
+    var parts = String(text).split(/(\$[^$]*\$)/g);
+    var out = '';
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (part.length > 2 && part.charAt(0) === '$' && part.charAt(part.length - 1) === '$') {
+        try { out += latexToMathML(part.slice(1, -1)); }
+        catch (e) { out += esc(part); }
+      } else {
+        out += renderBareMath(part);
+      }
+    }
+    return out;
+  }
+
   function todayStr() {
     var d = new Date();
     var p = function (n) { return String(n).padStart(2, '0'); };
@@ -720,7 +849,7 @@ input[type=file]{padding:8px;background:#fafafa}
       html += '<img class="thumb" loading="lazy" decoding="async" alt="" src="' + _tu + '" onerror="this.onerror=null;this.src=\'' + _fu + '\'">';
     }
     html += '<div class="qbody">';
-    html += '<div class="qtext">' + esc(q.stem || '（只有图片，没有文字题干）') + '</div>';
+    html += '<div class="qtext">' + (q.stem ? renderMath(q.stem) : '（只有图片，没有文字题干）') + '</div>';
     html += '<div class="chips">';
     html += '<span class="chip ' + statusClass(q.status) + '">' + esc(q.status) + '</span>';
     if (q.chapter) html += '<span class="chip">' + esc(q.chapter) + '</span>';
@@ -880,7 +1009,7 @@ input[type=file]{padding:8px;background:#fafafa}
     if (q.image_path) {
       html += '<img class="detail-img" src="' + esc(imgUrl(q.image_path)) + '" data-action="zoom-image" data-src="' + esc(imgUrl(q.image_path)) + '" alt="题目图片">';
     }
-    html += row('题干', q.stem);
+    if (q.stem) html += '<div class="dl"><div class="k">题干</div><div class="v">' + renderMath(q.stem) + '</div></div>';
     html += row('我当时写的错误答案', q.my_answer);
     html += row('正确答案', q.correct_answer);
     html += row('解析', q.analysis);
@@ -1992,7 +2121,7 @@ input[type=file]{padding:8px;background:#fafafa}
       return '<label class="qcard" style="cursor:pointer' + (on ? ';border-color:#2563eb' : '') + '">' +
         '<input type="checkbox" data-action="sel" data-id="' + q.id + '"' + (on ? ' checked' : '') + ' style="width:auto;margin-top:4px">' +
         (q.image_path ? '<img class="thumb" loading="lazy" src="' + esc(imgUrl(thumbPathOf(q.image_path))) + '" onerror="this.onerror=null;this.src=\'' + esc(imgUrl(q.image_path)) + '\'" alt="">' : '') +
-        '<div class="qbody"><div class="qtext">' + esc(q.stem || '（图片题）') + '</div>' +
+        '<div class="qbody"><div class="qtext">' + (q.stem ? renderMath(q.stem) : '（图片题）') + '</div>' +
         '<div class="chips">' +
           (q.chapter ? '<span class="chip">' + esc(q.chapter) + '</span>' : '') +
           (q.level ? '<span class="chip">' + esc(q.level) + '</span>' : '') +
@@ -2063,7 +2192,7 @@ input[type=file]{padding:8px;background:#fafafa}
       html += '<div class="qitem">';
       html += '<div class="qline"><span class="qtag">原错题' + (i + 1) + '</span>' +
         (q.source ? '<span class="qsrc">（题目来源：' + esc(q.source) + '）</span>' : '') + '</div>';
-      if (q.stem) html += '<div class="qstem">' + esc(q.stem) + '</div>';
+      if (q.stem) html += '<div class="qstem">' + renderMath(q.stem) + '</div>';
       if (q.image_path) html += '<img class="qphoto" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
       if (blankH) html += '<div class="qblank" style="height:' + blankH + 'px"></div>';
       html += '</div>';
@@ -2110,7 +2239,7 @@ input[type=file]{padding:8px;background:#fafafa}
 
     qs.forEach(function (q, i) {
       html += '<div class="q-item">';
-      html += '<div class="q-head"><div class="q-no">' + (i + 1) + '.</div><div class="q-stem">' + esc(q.stem || '') + '</div></div>';
+      html += '<div class="q-head"><div class="q-no">' + (i + 1) + '.</div><div class="q-stem">' + renderMath(q.stem || '') + '</div></div>';
       if (q.image_path) {
         html += '<img class="q-photo" src="' + esc(imgUrl(q.image_path)) + '" alt="">';
       }
