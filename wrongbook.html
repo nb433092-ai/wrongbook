@@ -2474,6 +2474,7 @@ body[data-fs="large"]{--fs:1.12}
     html += '<div><button class="btn" data-action="reset-pin" data-id="' + st.id + '" data-code="' + esc(st.code) + '">重置口令</button></div>';
 
     html += '<label>分配给哪些老师（勾选即生效）</label>';
+    html += '<div class="hint-line">负责人默认就能看到全部学生。勾你自己是把归属记下来（这样「未关联老师」的提醒会消失）；勾某个科任老师，那位老师也能看到这个学生的错题。</div>';
     html += '<div class="checks" id="assignBox">加载中…</div>';
 
     showModal(html);
@@ -2484,10 +2485,10 @@ body[data-fs="large"]{--fs:1.12}
       var mine = (st.teacher_ids || []).map(Number);
       var h = '';
       (list || []).forEach(function (t2) {
-        if (t2.subject === '负责人') return;
+        var isSelf = (t2.subject === '负责人');
         var on = mine.indexOf(Number(t2.id)) >= 0;
         h += '<label class="check"><input type="checkbox" data-action="assign" data-sid="' + st.id + '" data-tid="' + t2.id + '"' + (on ? ' checked' : '') + '>' +
-          esc(t2.code) + ' ' + esc(t2.name || '') + '（' + esc(t2.subject) + '）</label>';
+          esc(t2.code) + ' ' + esc(t2.name || '') + '（' + esc(t2.subject || '老师') + (isSelf ? ' · 你自己' : '') + '）</label>';
       });
       box.innerHTML = h || '<span class="muted small">还没有老师，先去「我的 · 老师管理」里建一个。</span>';
     }).catch(function (err) {
