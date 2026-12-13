@@ -16,7 +16,7 @@
   --bg:#f4f5f7; --card:#fff; --surface-2:#f8fafc;
   --line:#e5e7eb; --line-2:#e2e8f0;
   --text:#1f2937; --text-strong:#14213d; --muted:#6b7280; --text-weak:#94a3b8;
-  --primary:#2563eb; --primary-grad:var(--primary-grad); --primary-soft:#93c5fd;
+  --primary:#2563eb; --primary-grad:linear-gradient(135deg,#2f6df0,#1d4ed8); --primary-soft:#93c5fd;
   --seg-bg:#dbe7fd; --chip-bg:#f3f4f6; --chip-accent-bg:#eef2ff;
   --status-bg:#eef2ff; --status-text:#4f46e5;
   --warn:#d97706; --warn-bg:#fef3c7; --warn-text:#b45309; --accent-warn-line:#f59e0b;
@@ -25,9 +25,9 @@
   --bg-grad:linear-gradient(180deg,#e8f0fe 0%,#f7f9fc 220px);
   --nav-bg:rgba(255,255,255,.97);
   --scrim:rgba(15,23,42,.5);
-  --shadow:var(--shadow);
-  --shadow-strong:var(--shadow-strong);
-  --shadow-primary:var(--shadow-primary);
+  --shadow:0 6px 18px rgba(20,40,90,.06);
+  --shadow-strong:0 10px 30px rgba(20,40,90,.08);
+  --shadow-primary:0 8px 18px rgba(37,99,235,.35);
 }
 
 [data-theme="dark"]{
@@ -222,6 +222,72 @@ input[type=file]{padding:8px;background:var(--surface-2)}
 .scard-main{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .scard-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 
+/* ===== 教师端 v2 ===== */
+.ov-card{
+  background:var(--primary-grad);border-radius:20px;padding:15px 10px;color:#fff;
+  margin-bottom:14px;box-shadow:var(--shadow-primary);display:flex;text-align:center;
+}
+.ov-item{flex:1;min-width:0}
+.ov-item b{display:block;font-size:23px;font-weight:800;line-height:1.25}
+.ov-item span{font-size:11.5px;opacity:.88;display:block;margin-top:2px}
+.ov-item + .ov-item{border-left:1px solid rgba(255,255,255,.22)}
+.quick-row{display:flex;gap:10px;margin-bottom:4px}
+.quick-btn{
+  flex:1;background:var(--card);border:0;border-radius:16px;padding:12px 5px;
+  box-shadow:var(--shadow);cursor:pointer;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;gap:6px;min-height:74px;
+}
+.quick-btn:active{transform:scale(.98)}
+.quick-btn i{
+  width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-style:normal;
+}
+.quick-btn span{font-size:12.5px;color:var(--text);font-weight:600}
+.alert-bar{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:left;font-family:inherit;
+  background:var(--warn-bg);border:1.5px solid #fed7aa;border-radius:14px;
+  padding:11px 13px;margin-bottom:12px;font-size:13px;color:var(--warn-text);cursor:pointer;
+}
+[data-theme="dark"] .alert-bar{border-color:#5a4520}
+.scard{
+  display:flex;gap:12px;align-items:center;background:var(--card);border:0;border-radius:16px;
+  padding:13px 14px;margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer;
+}
+.scard.inactive{opacity:.55}
+.avatar-sm{
+  width:44px;height:44px;border-radius:50%;flex:none;font-size:15px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+}
+.avatar-sm.bg0{background:#e0edff;color:#1d4ed8}
+.avatar-sm.bg1{background:#e6f7ee;color:#15803d}
+.avatar-sm.bg2{background:#fdeced;color:#b91c1c}
+.avatar-sm.bg3{background:#fdf1e3;color:#b45309}
+[data-theme="dark"] .avatar-sm.bg0{background:#1e3153;color:#93b4ff}
+[data-theme="dark"] .avatar-sm.bg1{background:#16352a;color:#6ee7b7}
+[data-theme="dark"] .avatar-sm.bg2{background:#3a1c22;color:#fca5a5}
+[data-theme="dark"] .avatar-sm.bg3{background:#3a2a14;color:#fbbf24}
+.scard-body{min-width:0;flex:1}
+.scard-name{font-size:15px;font-weight:700;color:var(--text-strong);line-height:1.25}
+.scard-name .code{font-weight:400;font-size:12.5px;color:var(--muted);margin-left:7px}
+.scard-meta{font-size:12px;color:var(--muted);margin-top:4px}
+.mbar{height:5px;border-radius:999px;background:var(--line-2);margin-top:7px;overflow:hidden}
+.mbar i{display:block;height:100%;border-radius:999px;background:var(--ok)}
+.scard-due{flex:none;text-align:center;min-width:42px}
+.scard-due b{display:block;font-size:19px;font-weight:800;color:var(--warn);line-height:1.2}
+.scard-due span{font-size:11px;color:var(--text-weak)}
+.pin-bar{
+  display:flex;align-items:center;gap:12px;background:var(--warn-bg);
+  border:1.5px solid #fed7aa;border-radius:16px;padding:12px 14px;margin-bottom:14px;
+}
+[data-theme="dark"] .pin-bar{border-color:#5a4520}
+.pin-txt{min-width:0;flex:1}
+.pin-txt b{display:block;font-size:14px;color:var(--warn-text);font-weight:700;line-height:1.3}
+.pin-txt span{font-size:12px;color:var(--warn-text);opacity:.85;display:block;margin-top:2px}
+.pin-bar .btn{min-height:44px;padding:0 16px;flex:none}
+.op-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.op-row .btn{min-height:44px;padding:0 16px}
+.alert-bar{min-height:46px}
+
 /* 悬浮按钮（旧，保留向后兼容；学生端已改底部导航） */
 .fab{
   position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));
@@ -285,7 +351,13 @@ input[type=file]{padding:8px;background:var(--surface-2)}
 .menu-ic{
   width:34px;height:34px;border-radius:10px;flex:none;
   display:flex;align-items:center;justify-content:center;
+  color:var(--text);
 }
+.menu-ic svg,.quick-btn i svg{width:17px;height:17px;display:block}
+.quick-btn i{color:var(--text)}
+.alert-bar svg{width:19px;height:19px;flex:none;color:var(--warn-text);opacity:.9}
+[data-theme="dark"] .quick-btn i{background:var(--chip-bg) !important}
+[data-theme="dark"] .menu-ic{background:var(--chip-bg) !important;color:var(--text) !important}
 .logout-card{background:var(--card);border-radius:18px;box-shadow:var(--shadow)}
 .logout-card button{
   width:100%;border:0;background:none;padding:16px;font-family:inherit;
@@ -1357,10 +1429,10 @@ body[data-fs="large"]{--fs:1.12}
       '<div class="mastery-row"><span>错题 ' + total + '</span><span>已掌握 ' + mastered + '</span><span>本周复习 —</span></div>' +
       '</div>';
     html += '<div class="menu-card">' +
-      '<button class="menu-row" data-action="nav" data-nav="stats"><span class="menu-ic" style="background:#e8f5ff">📊</span><span>我的掌握度</span><span class="mv">按章节看</span></button>' +
-      '<button class="menu-row" data-action="nav" data-nav="settings"><span class="menu-ic" style="background:var(--chip-accent-bg)">⚙️</span><span>设置</span><span class="mv">复习 · 字号</span></button>' +
-      '<button class="menu-row" data-action="change-pin"><span class="menu-ic" style="background:#fff1f2">🔑</span><span>改口令</span></button>' +
-      '<div class="menu-row"><span class="menu-ic" style="background:var(--chip-bg)">ℹ️</span><span>关于</span><span class="mv">错题集 v1.0</span></div>' +
+      '<button class="menu-row" data-action="nav" data-nav="stats"><span class="menu-ic" style="background:#e8f5ff">' + IC.chart + '</span><span>我的掌握度</span><span class="mv">按章节看</span></button>' +
+      '<button class="menu-row" data-action="nav" data-nav="settings"><span class="menu-ic" style="background:var(--chip-accent-bg)">' + IC.gear + '</span><span>设置</span><span class="mv">复习 · 字号</span></button>' +
+      '<button class="menu-row" data-action="change-pin"><span class="menu-ic" style="background:#fff1f2">' + IC.key + '</span><span>改口令</span></button>' +
+      '<div class="menu-row"><span class="menu-ic" style="background:var(--chip-bg)">' + IC.info + '</span><span>关于</span><span class="mv">错题集 v1.0</span></div>' +
       '</div>';
     html += '<div class="logout-card"><button data-action="logout">退出登录</button></div>';
     html += '</div>';
@@ -1402,6 +1474,18 @@ body[data-fs="large"]{--fs:1.12}
     html += navBar('stats');
     app.innerHTML = html;
   }
+
+  // 内联图标（不依赖系统 emoji 字体，跨设备一致）
+  var IC = {
+    book:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M20 18H6.5A2.5 2.5 0 004 20.5"/></svg>',
+    paper: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3h7l4 4v14H7z"/><path d="M13 3v5h5"/><path d="M10 12h6M10 16h6"/></svg>',
+    plus:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19V11M12 19V6M19 19v-5"/></svg>',
+    gear:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 4.5v2M12 17.5v2M4.5 12h2M17.5 12h2M6.7 6.7l1.4 1.4M15.9 15.9l1.4 1.4M6.7 17.3l1.4-1.4M15.9 8.1l1.4-1.4"/></svg>',
+    key:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="3.5"/><path d="M11 11l7 7M15.5 15.5l2-2M18 18l2-2"/></svg>',
+    info:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 7.8v.4"/></svg>',
+    warn:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4l8.5 15h-17z"/><path d="M12 10v4M12 16.6v.4"/></svg>'
+  };
 
   // ====== 学生设置（存 localStorage，按学号区分）======
   function settingsKey() {
@@ -1537,49 +1621,121 @@ body[data-fs="large"]{--fs:1.12}
   }
 
   // ====== 渲染：教师端 ======
+  // 教师端：名下学生统计（题目已一次拉回，全部前端现算，不动数据库）
+  function teacherStats() {
+    var qs = S.questions || [];
+    var today = todayStr();
+    var d = new Date();
+    var weekStart = new Date(d.getTime() - ((d.getDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+    var per = {}, dueTotal = 0, weekNew = 0;
+    qs.forEach(function (q) {
+      var k = String(q.student_id);
+      if (!per[k]) per[k] = { total: 0, mastered: 0, due: 0, subj: {} };
+      var p = per[k];
+      p.total++;
+      if (q.status === '已掌握') p.mastered++;
+      if (q.status !== '已掌握' && q.next_review_on && q.next_review_on <= today) { p.due++; dueTotal++; }
+      if (q.subject) p.subj[q.subject] = true;
+      if (q.created_at && String(q.created_at).slice(0, 10) >= weekStart) weekNew++;
+    });
+    return { per: per, dueTotal: dueTotal, weekNew: weekNew, weekStart: weekStart };
+  }
+
+  function teacherStudentList() {
+    var sts = S.students || [];
+    var ts = teacherStats();
+    var q = String(S.tSearch || '').trim().toLowerCase();
+    var subj = S.tSubject || 'all';
+    var list = sts.slice();
+    if (q) list = list.filter(function (s) {
+      return String(s.name || '').toLowerCase().indexOf(q) >= 0 || String(s.code || '').toLowerCase().indexOf(q) >= 0;
+    });
+    if (subj !== 'all') list = list.filter(function (s) {
+      var p = ts.per[String(s.id)];
+      return !!(p && p.subj[subj]);
+    });
+    list.sort(function (a, b) {
+      var pa = ts.per[String(a.id)] || {}, pb = ts.per[String(b.id)] || {};
+      return (pb.due || 0) - (pa.due || 0) || String(a.code).localeCompare(String(b.code));
+    });
+    if (!list.length) {
+      if (!sts.length) {
+        return '<div class="empty">' + (isOwner() ? '还没有学生，点上面「新建学生」。' : '你名下还没有学生，请联系负责人分配。') + '</div>';
+      }
+      return '<div class="empty">没找到，换个词试试</div>';
+    }
+    return list.map(function (s, i) {
+      var p = ts.per[String(s.id)] || { total: 0, mastered: 0, due: 0 };
+      var total = p.total, rate = total ? Math.round(p.mastered / total * 100) : 0;
+      var due = total > 0 ? p.due : (s.due_count || 0);
+      return '<div class="scard' + (s.is_active === false ? ' inactive' : '') + '" data-action="open-student" data-id="' + s.id + '">' +
+        '<span class="avatar-sm bg' + (i % 4) + '">' + esc(String(s.name || s.code || '?').slice(0, 1)) + '</span>' +
+        '<div class="scard-body">' +
+          '<div class="scard-name">' + esc(s.name || '未填姓名') + '<span class="code">' + esc(s.code) + '</span>' +
+            (s.is_active === false ? '<span class="chip bad" style="margin-left:6px">已停用</span>' : '') + '</div>' +
+          '<div class="scard-meta">错题 ' + total + ' · 掌握率 ' + rate + '%</div>' +
+          '<div class="mbar"><i style="width:' + rate + '%"></i></div>' +
+        '</div>' +
+        '<div class="scard-due"><b>' + due + '</b><span>待复习</span></div>' +
+        '</div>';
+    }).join('');
+  }
+
   function renderTeacher() {
     var sts = S.students || [];
-    var total = (S.questions || []).length;
+    var me = S.profile || {};
+    var ts = teacherStats();
+    var name = me.name || me.code || '老师';
+    var hh = new Date().getHours();
+    var greet = (hh >= 5 && hh < 11) ? '早上好' : ((hh >= 11 && hh < 18) ? '下午好' : '晚上好');
+    var unlinked = sts.filter(function (s) { return !s.teacher_ids || !s.teacher_ids.length; }).length;
 
     var html = '';
-    var me = S.profile || {};
-    var subjLabel = me.subject === '负责人' ? '负责人' : (me.subject || '');
-    html += '<div class="topbar"><div><strong>' + esc(me.name || me.code || '教师端') + '</strong> <span class="chip">' + esc(subjLabel) + '</span></div>';
-    html += '<div class="right">';
-    html += '<button class="btn tiny primary" data-action="bulk-add">批量加题</button>';
-    html += '<button class="btn tiny" data-action="open-paper">组卷</button>';
-    if (isOwner()) {
-      html += '<button class="btn tiny" data-action="new-student">新建学生</button>';
-      html += '<button class="btn tiny" data-action="teacher-admin">老师</button>';
-    }
-    html += '<button class="btn tiny" data-action="change-tpin">改口令</button>';
-    html += '<button class="btn tiny" data-action="logout">退出</button>';
-    html += '</div></div>';
+    html += '<div class="topbar"><div class="greet-box">' +
+      '<div class="greet">' + greet + '，' + esc(name) + '</div>' +
+      '<div class="greet-sub">' + (ts.dueTotal ? ('今天有 ' + ts.dueTotal + ' 道题等学生复习') : '今天学生没有要复习的题') + '</div>' +
+      '</div><div class="right"><span class="avatar" data-action="nav-t" data-nav-t="mine">' + esc(String(name).slice(0, 1)) + '</span></div></div>';
     html += '<div class="wrap">';
-    html += '<div class="stats">';
-    html += '<div class="stat"><b>' + sts.length + '</b><span>学生数</span></div>';
-    html += '<div class="stat"><b>' + total + '</b><span>错题总数</span></div>';
-    html += '</div>';
-    html += '<h2 class="sec">学生名单</h2>';
 
-    if (!sts.length) {
-      html += '<div class="empty">' + (isOwner() ? '还没有学生，点右上角「新建学生」。' : '你名下还没有学生，请联系负责人分配。') + '</div>';
-    } else {
-      html += sts.map(function (st) {
-        return '<div class="scard' + (st.is_active === false ? ' inactive' : '') + '">' +
-          '<div class="scard-main"><strong>' + esc(st.code) + '</strong>' +
-          (st.name ? '<span class="muted">' + esc(st.name) + '</span>' : '') +
-          (st.is_active === false ? '<span class="chip bad">已停用</span>' : '') + '</div>' +
-          '<div class="muted small">错题 ' + (st.total || 0) + ' 道 · 待复习 ' + (st.due_count || 0) + ' 道</div>' +
-          '<div class="scard-actions">' +
-            '<button class="btn tiny" data-action="open-student" data-id="' + st.id + '">看错题</button>' +
-            '<button class="btn tiny primary" data-action="add-q" data-student-id="' + st.id + '">加题</button>' +
-            (isOwner() ? '<button class="btn tiny" data-action="manage-student" data-id="' + st.id + '" data-code="' + esc(st.code) + '" data-name="' + esc(st.name || '') + '" data-active="' + (st.is_active === false ? '1' : '0') + '">管理</button>' : '') +
-          '</div></div>';
-      }).join('');
+    html += '<div class="ov-card">' +
+      '<div class="ov-item"><b>' + sts.length + '</b><span>学生总数</span></div>' +
+      '<div class="ov-item"><b>' + ts.dueTotal + '</b><span>今日待复习</span></div>' +
+      '<div class="ov-item"><b>' + ts.weekNew + '</b><span>本周新增错题</span></div>' +
+      '</div>';
+
+    if (unlinked > 0) {
+      html += '<button class="alert-bar" data-action="assign-hint"><span>' + IC.warn + '</span><span>' + unlinked + ' 名学生还没关联老师，点这里分配，免得漏管</span></button>';
     }
+
+    html += '<div class="quick-row">' +
+      '<button class="quick-btn" data-action="bulk-add"><i style="background:#dbeeff">' + IC.book + '</i><span>批量加题</span></button>' +
+      '<button class="quick-btn" data-action="open-paper"><i style="background:#fff1f2">' + IC.paper + '</i><span>组卷</span></button>' +
+      (isOwner() ? '<button class="quick-btn" data-action="new-student"><i style="background:#e6f7ee">' + IC.plus + '</i><span>新建学生</span></button>' : '') +
+      '</div>';
+
+    html += '<h2 class="sec" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">我的学生' +
+      '<span style="font-size:11.5px;color:var(--text-weak);font-weight:400;white-space:nowrap">按待复习排序</span></h2>';
+    html += '<div class="search-bar">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
+      '<input id="tSearchBox" type="search" placeholder="搜姓名或学号" autocomplete="off" value="' + esc(S.tSearch || '') + '">' +
+      '</div>';
+    html += '<div class="tabs" style="margin:12px 0 14px">' +
+      [['all', '全部'], ['物理', '物理'], ['数学', '数学']].map(function (x) {
+        return '<button class="tab ' + (((S.tSubject || 'all') === x[0]) ? 'active' : '') + '" data-action="t-filter" data-subject="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    html += '<div id="tList">' + teacherStudentList() + '</div>';
     html += '</div>';
+
     app.innerHTML = html;
+
+    var sb = document.getElementById('tSearchBox');
+    if (sb) {
+      sb.addEventListener('input', function () {
+        S.tSearch = this.value;
+        var area = document.getElementById('tList');
+        if (area) area.innerHTML = teacherStudentList();
+      });
+    }
   }
 
   // ====== 渲染：教师看某个学生 ======
@@ -1596,18 +1752,26 @@ body[data-fs="large"]{--fs:1.12}
     var html = '';
     html += '<div class="topbar">';
     html += '<button class="btn tiny" data-action="back-teacher">← 返回</button>';
-    html += '<strong>' + esc(title) + '</strong>';
+    html += '<div class="greet-box"><div class="greet" style="font-size:17px">' + esc(title) + '</div></div>';
     html += '<button class="btn tiny primary" data-action="add-q" data-student-id="' + S.teacherStudentId + '">加题</button>';
-    if (isOwner()) {
-      html += '<button class="btn tiny danger" data-action="del-student" data-id="' + S.teacherStudentId + '" data-code="' + esc(st ? st.code : '') + '" data-name="' + esc(st && st.name ? st.name : '') + '">删除学生</button>';
-    }
     html += '</div>';
     html += '<div class="wrap">';
+    // 重置口令：学生来找老师时第一眼能看到
+    html += '<div class="pin-bar">' +
+      '<div class="pin-txt"><b>学生忘记口令了？</b><span>直接在这里重置，不用翻「管理」</span></div>' +
+      '<button class="btn primary" data-action="reset-pin" data-id="' + S.teacherStudentId + '" data-code="' + esc(st ? st.code : '') + '">重置口令</button>' +
+      '</div>';
     html += '<div class="stats">';
     html += '<div class="stat"><b>' + qs.length + '</b><span>错题总数</span></div>';
     html += '<div class="stat"><b class="warn">' + due.length + '</b><span>待复习</span></div>';
     html += '<div class="stat"><b class="ok">' + qs.filter(function (q) { return q.status === '已掌握'; }).length + '</b><span>已掌握</span></div>';
     html += '</div>';
+    if (isOwner() && st) {
+      html += '<div class="op-row">' +
+        '<button class="btn tiny" data-action="manage-student" data-id="' + st.id + '" data-code="' + esc(st.code) + '" data-name="' + esc(st.name || '') + '" data-active="' + (st.is_active === false ? '1' : '0') + '">管理（改名 / 停用）</button>' +
+        '<button class="btn tiny danger" data-action="del-student" data-id="' + st.id + '" data-code="' + esc(st.code) + '" data-name="' + esc(st.name || '') + '">删除学生</button>' +
+        '</div>';
+    }
     html += qs.length ? qs.map(function (q) { return questionCard(q, false); }).join('')
                       : '<div class="empty">这个学生还没有错题。</div>';
     html += '</div>';
@@ -2448,7 +2612,7 @@ body[data-fs="large"]{--fs:1.12}
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var pin = form.pin.value.trim();
-      if (!pin) { toast('口令不能为空', 'err'); return; }
+      if (!/^\d{4}$/.test(pin)) { toast('口令要 4 位数字', 'err'); return; }
       var btn = form.querySelector('button[type=submit]');
       btn.disabled = true;
       rpc('reset_student_pin', { p_token: S.token, p_student_id: Number(studentId), p_new_pin: pin })
@@ -2956,6 +3120,7 @@ body[data-fs="large"]{--fs:1.12}
       if (a === 'filter') { setFilter(el.getAttribute('data-status')); return; }
       if (a === 'switch-subject') { switchSubject(el.getAttribute('data-subject')); return; }
       if (a === 'manage-student') { openManageStudent(el.getAttribute('data-id')); return; }
+      if (a === 't-filter') { S.tSubject = el.getAttribute('data-subject') || 'all'; renderTeacher(); return; }
       if (a === 'teacher-admin') { openTeacherAdmin(); return; }
       if (a === 'new-teacher') { openNewTeacher(); return; }
       if (a === 'change-tpin') { openChangeTeacherPin(); return; }
