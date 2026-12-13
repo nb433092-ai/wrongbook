@@ -1650,6 +1650,7 @@ body[data-fs="large"]{--fs:1.12}
     var q = String(S.tSearch || '').trim().toLowerCase();
     var subj = S.tSubject || 'all';
     var list = sts.slice();
+    if (S.tUnlinked) list = list.filter(function (s) { return !s.teacher_ids || !s.teacher_ids.length; });
     if (q) list = list.filter(function (s) {
       return String(s.name || '').toLowerCase().indexOf(q) >= 0 || String(s.code || '').toLowerCase().indexOf(q) >= 0;
     });
@@ -1671,12 +1672,17 @@ body[data-fs="large"]{--fs:1.12}
       var p = ts.per[String(s.id)] || { total: 0, mastered: 0, due: 0 };
       var total = p.total, rate = total ? Math.round(p.mastered / total * 100) : 0;
       var due = total > 0 ? p.due : (s.due_count || 0);
-      return '<div class="scard' + (s.is_active === false ? ' inactive' : '') + '" data-action="open-student" data-id="' + s.id + '">' +
+      var noTeacher = !s.teacher_ids || !s.teacher_ids.length;
+      // 未关联视图下，点卡片直接进「管理」，那里就是分配老师的勾选区
+      var act = (S.tUnlinked && noTeacher) ? 'manage-student' : 'open-student';
+      return '<div class="scard' + (s.is_active === false ? ' inactive' : '') + '" data-action="' + act + '" data-id="' + s.id + '"' +
+        (act === 'manage-student' ? ' data-code="' + esc(s.code) + '"' : '') + '>' +
         '<span class="avatar-sm bg' + (i % 4) + '">' + esc(String(s.name || s.code || '?').slice(0, 1)) + '</span>' +
         '<div class="scard-body">' +
           '<div class="scard-name">' + esc(s.name || '未填姓名') + '<span class="code">' + esc(s.code) + '</span>' +
-            (s.is_active === false ? '<span class="chip bad" style="margin-left:6px">已停用</span>' : '') + '</div>' +
-          '<div class="scard-meta">错题 ' + total + ' · 掌握率 ' + rate + '%</div>' +
+            (s.is_active === false ? '<span class="chip bad" style="margin-left:6px">已停用</span>' : '') +
+            (noTeacher ? '<span class="chip warn" style="margin-left:6px">未关联老师</span>' : '') + '</div>' +
+          '<div class="scard-meta">错题 ' + total + ' · 掌握率 ' + rate + '%' + (S.tUnlinked ? ' · 点这里去分配' : '') + '</div>' +
           '<div class="mbar"><i style="width:' + rate + '%"></i></div>' +
         '</div>' +
         '<div class="scard-due"><b>' + due + '</b><span>待复习</span></div>' +
@@ -1700,6 +1706,12 @@ body[data-fs="large"]{--fs:1.12}
       '</div><div class="right"><span class="avatar" data-action="nav-t" data-nav-t="mine">' + esc(String(name).slice(0, 1)) + '</span></div></div>';
     html += '<div class="wrap">';
 
+    if (S.tUnlinked) {
+      var un = sts.filter(function (s) { return !s.teacher_ids || !s.teacher_ids.length; }).length;
+      html += '<div class="alert-bar" style="cursor:default"><span>' + IC.warn + '</span><span>只显示未关联老师的 ' + un + ' 名学生，点任意一张卡片就能勾选老师</span></div>';
+      html += '<div class="op-row"><button class="btn tiny" data-action="show-all-students">显示全部学生</button></div>';
+    }
+
     if (!S.tListOnly) {
       html += '<div class="ov-card">' +
         '<div class="ov-item"><b>' + sts.length + '</b><span>学生总数</span></div>' +
@@ -1708,7 +1720,7 @@ body[data-fs="large"]{--fs:1.12}
         '</div>';
 
       if (unlinked > 0) {
-        html += '<button class="alert-bar" data-action="assign-hint"><span>' + IC.warn + '</span><span>' + unlinked + ' 名学生还没关联老师，点这里分配，免得漏管</span></button>';
+        html += '<button class="alert-bar" data-action="show-unlinked"><span>' + IC.warn + '</span><span>' + unlinked + ' 名学生还没关联老师，点这里分配，免得漏管</span></button>';
       }
 
       html += '<div class="quick-row">' +
@@ -2477,8 +2489,12 @@ body[data-fs="large"]{--fs:1.12}
         h += '<label class="check"><input type="checkbox" data-action="assign" data-sid="' + st.id + '" data-tid="' + t2.id + '"' + (on ? ' checked' : '') + '>' +
           esc(t2.code) + ' ' + esc(t2.name || '') + '（' + esc(t2.subject) + '）</label>';
       });
-      box.innerHTML = h || '<span class="muted small">还没有老师，先去右上角「老师」里建。</span>';
-    }).catch(function (err) { toast(friendly(err), 'err'); });
+      box.innerHTML = h || '<span class="muted small">还没有老师，先去「我的 · 老师管理」里建一个。</span>';
+    }).catch(function (err) {
+      var box2 = document.getElementById('assignBox');
+      if (box2) box2.innerHTML = '<span class="muted small">老师列表没加载出来（多半是网络问题），关掉这个窗口重开再试。</span>';
+      toast(friendly(err), 'err');
+    });
   }
 
   // ====== 负责人：老师管理 ======
@@ -3249,6 +3265,8 @@ body[data-fs="large"]{--fs:1.12}
       if (a === 'switch-subject') { switchSubject(el.getAttribute('data-subject')); return; }
       if (a === 'manage-student') { openManageStudent(el.getAttribute('data-id')); return; }
       if (a === 't-filter') { S.tSubject = el.getAttribute('data-subject') || 'all'; renderTeacher(); return; }
+      if (a === 'show-unlinked') { S.view = 'teacher'; S.tListOnly = true; S.tUnlinked = true; S.tSearch = ''; S.tSubject = 'all'; render(); return; }
+      if (a === 'show-all-students') { S.tUnlinked = false; render(); return; }
       if (a === 'nav-t') {
         var tk = el.getAttribute('data-nav-t');
         if (tk === 'home') { S.view = 'teacher'; S.tListOnly = false; render(); return; }
