@@ -145,15 +145,26 @@ input[type=file]{padding:8px;background:#fafafa}
 .sec{font-size:15px;margin:22px 0 10px;color:var(--muted);font-weight:600}
 .empty{color:var(--muted);font-size:14px;padding:22px 12px;text-align:center;background:#fff;border:1px dashed var(--line);border-radius:12px}
 
-/* 错题卡片 */
-.qcard{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer}
-.qcard.due{border-color:#f59e0b;box-shadow:0 0 0 1px #f59e0b inset}
-.thumb{width:62px;height:62px;flex:none;border-radius:9px;background:#f0f0f0 center/cover no-repeat;object-fit:cover;display:block}
+/* 错题卡片（v2） */
+.qcard{
+  display:flex;gap:12px;background:#fff;border:0;border-left:4px solid transparent;
+  border-radius:18px;padding:12px 14px;margin-bottom:10px;cursor:pointer;
+  box-shadow:0 6px 18px rgba(20,40,90,.06);
+}
+.qcard.due{border-left-color:#f59e0b}
+.qcard:active{transform:scale(.994)}
+.thumb{width:84px;height:84px;flex:none;border-radius:12px;background:#f0f0f0 center/cover no-repeat;object-fit:cover;display:block}
 .qbody{min-width:0;flex:1}
-.qtext{font-size:15px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qtext{
+  font-size:14.5px;font-weight:600;line-height:1.45;color:#14213d;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.qsub{font-size:12px;color:#64748b;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .chip{font-size:12px;padding:2px 9px;border-radius:999px;background:#f3f4f6;color:#4b5563;border:1px solid transparent}
-.chip.warn{background:#fef3c7;color:#92400e}
+.chip.warn{background:#fef3c7;color:#b45309}
+.chip.status{background:#eef2ff;color:#4f46e5}
+.chip.lvl{background:#f1f5f9;color:#64748b}
 .chip.ok{background:#dcfce7;color:#166534}
 .chip.bad{background:#fee2e2;color:#991b1b}
 .chip.active{background:var(--primary);color:#fff}
@@ -1010,14 +1021,22 @@ input[type=file]{padding:8px;background:#fafafa}
       html += '<img class="thumb" loading="lazy" decoding="async" alt="" src="' + _tu + '" onerror="this.onerror=null;this.src=\'' + _fu + '\'">';
     }
     html += '<div class="qbody">';
-    html += '<div class="qtext">' + (q.stem ? renderMath(q.stem) : '（只有图片，没有文字题干）') + '</div>';
+    // 标题：有题干（OCR 已填）就用题干；没题干回退「章节 · 图片题」
+    var title, subParts = [];
+    if (q.stem) {
+      title = renderMath(q.stem);
+      if (q.chapter) subParts.push(esc(q.chapter));
+    } else {
+      title = esc(q.chapter || '未归类') + ' · 图片题';
+    }
+    if (q.error_type) subParts.push(esc(q.error_type));
+    html += '<div class="qtext">' + title + '</div>';
+    if (subParts.length) html += '<div class="qsub">' + subParts.join(' · ') + '</div>';
+    // 标签只留三个：今天复习 / 状态 / 难度（其余数据保留在详情页）
     html += '<div class="chips">';
-    html += '<span class="chip ' + statusClass(q.status) + '">' + esc(q.status) + '</span>';
-    if (q.chapter) html += '<span class="chip">' + esc(q.chapter) + '</span>';
-    if (q.error_type) html += '<span class="chip">' + esc(q.error_type) + '</span>';
-    if (q.level) html += '<span class="chip">' + esc(q.level) + '</span>';
-    if (q.added_by === 'teacher') html += '<span class="chip">老师加</span>';
     if (due) html += '<span class="chip warn">今天复习</span>';
+    html += '<span class="chip status">' + esc(q.status || '未掌握') + '</span>';
+    if (q.level) html += '<span class="chip lvl">' + esc(q.level) + '</span>';
     html += '</div></div></div>';
     return html;
   }
