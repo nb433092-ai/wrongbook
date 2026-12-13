@@ -48,14 +48,52 @@ button{font-family:inherit}
 .btn.block{width:100%;padding:13px;font-size:16px;margin-top:18px}
 .btn:disabled{opacity:.6;cursor:default}
 
-/* 登录 */
-.login-wrap{max-width:420px;margin:0 auto;padding:56px 20px 40px}
-.brand{font-size:30px;margin:0 0 4px;letter-spacing:2px}
-.sub{color:var(--muted);margin:0 0 26px;font-size:14px}
-.tabs{display:flex;gap:8px;margin-bottom:14px}
-.tab{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:15px;cursor:pointer;color:var(--muted)}
-.tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
-.hint{color:var(--danger);font-size:14px;min-height:20px;margin:10px 0 0}
+/* 登录（v1 清爽蓝白 · 2026-12-13 按刘秀选定的 brief 落地） */
+.login-wrap{
+  width:100%;min-height:100vh;box-sizing:border-box;
+  background:linear-gradient(180deg,#e8f0fe 0%,#f7f9fc 55%);
+  padding:calc(46px + env(safe-area-inset-top)) 25px calc(30px + env(safe-area-inset-bottom));
+}
+.wb-badge{
+  width:56px;height:56px;border-radius:17px;background:#2563eb;
+  box-shadow:0 8px 18px rgba(37,99,235,.35);
+  display:flex;align-items:center;justify-content:center;margin-bottom:18px;
+}
+.wb-tile{
+  width:34px;height:34px;border-radius:10px;background:#fff;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 2px rgba(20,40,90,.18);
+}
+.wb-tile svg{width:22px;height:22px;display:block}
+.brand{font-size:33px;font-weight:800;letter-spacing:1px;color:#14213d;margin:0}
+.sub{color:#64748b;font-size:13px;margin:10px 0 0}
+.tabs{display:flex;background:#dbe7fd;border-radius:14px;padding:4px;margin:20px 0 18px}
+.tab{
+  flex:1;border:0;background:transparent;font-family:inherit;cursor:pointer;
+  padding:10px 0;font-size:14px;font-weight:600;color:#5b6b8c;border-radius:10px;
+}
+.tab.active{background:#fff;color:#2563eb;box-shadow:0 1px 3px rgba(20,40,90,.12)}
+.login-wrap .card{
+  background:#fff;border:0;border-radius:20px;padding:22px 18px;
+  box-shadow:0 10px 30px rgba(20,40,90,.08);
+}
+.wb-field{margin-bottom:18px}
+.wb-field:last-child{margin-bottom:0}
+.login-wrap label{font-size:13px;font-weight:600;color:#334155;margin:0 0 8px}
+.login-wrap input{
+  width:100%;padding:13px 14px;font-size:15px;box-sizing:border-box;
+  border:1.5px solid #e2e8f0;border-radius:12px;background:#f8fafc;
+  color:#14213d;font-family:inherit;
+}
+.login-wrap input:focus{outline:none;border-color:#2563eb;background:#fff}
+.hint{color:var(--danger);font-size:13px;min-height:0;margin:8px 0 0;text-align:center}
+.login-wrap .btn.primary.block{
+  margin-top:22px;padding:15px;border:0;border-radius:14px;
+  font-size:16px;font-weight:700;letter-spacing:1px;color:#fff;
+  background:linear-gradient(135deg,#2f6df0,#1d4ed8);
+  box-shadow:0 8px 18px rgba(37,99,235,.35);
+}
+.wb-forgot{margin:16px 0 0;text-align:center;font-size:13px;color:#94a3b8}
 
 /* 表单 */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -843,6 +881,9 @@ input[type=file]{padding:8px;background:#fafafa}
   function renderLogin() {
     app.innerHTML =
       '<div class="login-wrap">' +
+        '<div class="wb-badge"><span class="wb-tile">' +
+          '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5.2 12.7l4.3 4.4 9.3-9.8" stroke="#e03a2b" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '</span></div>' +
         '<h1 class="brand">错题集</h1>' +
         '<p class="sub">刘秀物理 · 记录错题，按计划复习</p>' +
         '<div class="tabs">' +
@@ -851,15 +892,16 @@ input[type=file]{padding:8px;background:#fafafa}
         '</div>' +
         '<form id="loginForm" class="card" autocomplete="off">' +
           '<div id="studentFields" style="' + (S.loginRole === 'student' ? '' : 'display:none') + '">' +
-            '<label>学号</label><input name="code" placeholder="例如 S01" autocapitalize="characters">' +
-            '<label>口令</label><input name="pin" type="password" inputmode="numeric" placeholder="老师给你的 4 位数字">' +
+            '<div class="wb-field"><label>学号</label><input name="code" placeholder="例如 S01" autocapitalize="characters"></div>' +
+            '<div class="wb-field"><label>口令</label><input name="pin" type="password" inputmode="numeric" placeholder="老师给你的 4 位数字"></div>' +
           '</div>' +
           '<div id="teacherFields" style="' + (S.loginRole === 'teacher' ? '' : 'display:none') + '">' +
-            '<label>工号</label><input name="tcode" placeholder="例如 T001" autocapitalize="characters">' +
-            '<label>口令</label><input name="tpin" type="password" placeholder="老师给你的初始口令">' +
+            '<div class="wb-field"><label>工号</label><input name="tcode" placeholder="例如 T001" autocapitalize="characters"></div>' +
+            '<div class="wb-field"><label>口令</label><input name="tpin" type="password" placeholder="老师给你的初始口令"></div>' +
           '</div>' +
           '<button class="btn primary block" type="submit">登录</button>' +
           '<p class="hint" id="loginHint"></p>' +
+          '<p class="wb-forgot">忘记口令找刘老师重置</p>' +
         '</form>' +
       '</div>';
 
