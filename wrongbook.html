@@ -1123,6 +1123,11 @@ body[data-fs="large"]{--fs:1.12}
       return rpc('teacher_questions', { p_token: S.token, p_student_id: null });
     }).then(function (d) {
       S.questions = d || [];
+      // 顺带数一下机构里有几个「科任老师」（非负责人）：
+      // 一个都没有时，「N 名学生还没关联老师」是个假问题（负责人本来就管全部），不该弹提醒
+      return rpc('list_teachers', { p_token: S.token }).catch(function () { return []; });
+    }).then(function (list) {
+      S.colleagueCount = (list || []).filter(function (t) { return t && t.subject !== '负责人'; }).length;
     });
   }
   function loadTeacherQuestions(studentId) {
@@ -1719,7 +1724,7 @@ body[data-fs="large"]{--fs:1.12}
         '<div class="ov-item"><b>' + ts.weekNew + '</b><span>本周新增错题</span></div>' +
         '</div>';
 
-      if (unlinked > 0) {
+      if (unlinked > 0 && (!isOwner() || (S.colleagueCount || 0) > 0)) {
         html += '<button class="alert-bar" data-action="show-unlinked"><span>' + IC.warn + '</span><span>' + unlinked + ' 名学生还没关联老师，点这里分配，免得漏管</span></button>';
       }
 
@@ -2474,7 +2479,7 @@ body[data-fs="large"]{--fs:1.12}
     html += '<div><button class="btn" data-action="reset-pin" data-id="' + st.id + '" data-code="' + esc(st.code) + '">重置口令</button></div>';
 
     html += '<label>分配给哪些老师（勾选即生效）</label>';
-    html += '<div class="hint-line">负责人默认就能看到全部学生。勾你自己是把归属记下来（这样「未关联老师」的提醒会消失）；勾某个科任老师，那位老师也能看到这个学生的错题。</div>';
+    html += '<div class="hint-line">勾哪位老师，那位老师就能看到这个学生的错题。负责人本来就能看全部学生，不用勾。</div>';
     html += '<div class="checks" id="assignBox">加载中…</div>';
 
     showModal(html);
@@ -2485,10 +2490,16 @@ body[data-fs="large"]{--fs:1.12}
       var mine = (st.teacher_ids || []).map(Number);
       var h = '';
       (list || []).forEach(function (t2) {
-        var isSelf = (t2.subject === '负责人');
+        // 负责人不能写进学生的 teacher_ids：后端 assign_student 会拒绝（「选中的不是普通老师」），
+        // 而负责人本来就看得全，所以这里只作说明，不给勾框，免得点了必报红字
+        if (t2.subject === '负责人') {
+          h += '<div class="muted small" style="margin:2px 0 8px">' + esc(t2.code) + ' ' + esc(t2.name || '') +
+            '（负责人 · 你自己）—— 负责人默认能看全部学生，不用分配</div>';
+          return;
+        }
         var on = mine.indexOf(Number(t2.id)) >= 0;
         h += '<label class="check"><input type="checkbox" data-action="assign" data-sid="' + st.id + '" data-tid="' + t2.id + '"' + (on ? ' checked' : '') + '>' +
-          esc(t2.code) + ' ' + esc(t2.name || '') + '（' + esc(t2.subject || '老师') + (isSelf ? ' · 你自己' : '') + '）</label>';
+          esc(t2.code) + ' ' + esc(t2.name || '') + '（' + esc(t2.subject || '老师') + '）</label>';
       });
       box.innerHTML = h || '<span class="muted small">还没有老师，先去「我的 · 老师管理」里建一个。</span>';
     }).catch(function (err) {
