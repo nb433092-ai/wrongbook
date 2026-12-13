@@ -70,7 +70,7 @@ button{font-family:inherit}
 .tabs{display:flex;background:#dbe7fd;border-radius:14px;padding:4px;margin:20px 0 18px}
 .tab{
   flex:1;border:0;background:transparent;font-family:inherit;cursor:pointer;
-  padding:10px 0;font-size:14px;font-weight:600;color:#5b6b8c;border-radius:10px;
+  padding:12px 0;font-size:14px;font-weight:600;color:#5b6b8c;border-radius:10px;
 }
 .tab.active{background:#fff;color:#2563eb;box-shadow:0 1px 3px rgba(20,40,90,.12)}
 .login-wrap .card{
@@ -1055,9 +1055,9 @@ input[type=file]{padding:8px;background:#fafafa}
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
       '<input id="searchBox" type="search" placeholder="搜题目、章节、错因" autocomplete="off" value="' + esc(S.searchQuery || '') + '">' +
       '</div>';
-    html += '<div class="filters" style="margin-bottom:12px">' +
+    html += '<div class="tabs" style="margin:0 0 14px">' +
       ['物理', '数学'].map(function (sb) {
-        return '<button class="chip ' + (S.subject === sb ? 'active' : '') + '" style="padding:8px 18px;font-size:15px" data-action="switch-subject" data-subject="' + sb + '">' + sb + '</button>';
+        return '<button class="tab ' + (S.subject === sb ? 'active' : '') + '" data-action="switch-subject" data-subject="' + sb + '">' + sb + '</button>';
       }).join('') + '</div>';
     html += '<div class="stats">';
     html += '<div class="stat"><b>' + qs.length + '</b><span>错题总数</span></div>';
