@@ -1547,9 +1547,12 @@ body[data-fs="large"]{--fs:1.12}
     var st = S.settings || defaultSettings();
     var fsList = [['small', '小'], ['standard', '标准'], ['large', '大']];
 
+    var backBtn = S.role === 'teacher'
+      ? '<button class="btn tiny" data-action="nav-t" data-nav-t="mine">返回</button>'
+      : '<button class="btn tiny" data-action="nav" data-nav="mine">返回</button>';
     var html = '';
     html += '<div class="topbar"><div class="greet-box"><div class="greet">设置</div></div>' +
-      '<div class="right"><button class="btn tiny" data-action="nav" data-nav="mine">返回</button></div></div>';
+      '<div class="right">' + backBtn + '</div></div>';
     html += '<div class="wrap">';
 
     html += '<h2 class="sec">复习</h2>';
@@ -1697,21 +1700,23 @@ body[data-fs="large"]{--fs:1.12}
       '</div><div class="right"><span class="avatar" data-action="nav-t" data-nav-t="mine">' + esc(String(name).slice(0, 1)) + '</span></div></div>';
     html += '<div class="wrap">';
 
-    html += '<div class="ov-card">' +
-      '<div class="ov-item"><b>' + sts.length + '</b><span>学生总数</span></div>' +
-      '<div class="ov-item"><b>' + ts.dueTotal + '</b><span>今日待复习</span></div>' +
-      '<div class="ov-item"><b>' + ts.weekNew + '</b><span>本周新增错题</span></div>' +
-      '</div>';
+    if (!S.tListOnly) {
+      html += '<div class="ov-card">' +
+        '<div class="ov-item"><b>' + sts.length + '</b><span>学生总数</span></div>' +
+        '<div class="ov-item"><b>' + ts.dueTotal + '</b><span>今日待复习</span></div>' +
+        '<div class="ov-item"><b>' + ts.weekNew + '</b><span>本周新增错题</span></div>' +
+        '</div>';
 
-    if (unlinked > 0) {
-      html += '<button class="alert-bar" data-action="assign-hint"><span>' + IC.warn + '</span><span>' + unlinked + ' 名学生还没关联老师，点这里分配，免得漏管</span></button>';
+      if (unlinked > 0) {
+        html += '<button class="alert-bar" data-action="assign-hint"><span>' + IC.warn + '</span><span>' + unlinked + ' 名学生还没关联老师，点这里分配，免得漏管</span></button>';
+      }
+
+      html += '<div class="quick-row">' +
+        '<button class="quick-btn" data-action="bulk-add"><i style="background:#dbeeff">' + IC.book + '</i><span>批量加题</span></button>' +
+        '<button class="quick-btn" data-action="open-paper"><i style="background:#fff1f2">' + IC.paper + '</i><span>组卷</span></button>' +
+        (isOwner() ? '<button class="quick-btn" data-action="new-student"><i style="background:#e6f7ee">' + IC.plus + '</i><span>新建学生</span></button>' : '') +
+        '</div>';
     }
-
-    html += '<div class="quick-row">' +
-      '<button class="quick-btn" data-action="bulk-add"><i style="background:#dbeeff">' + IC.book + '</i><span>批量加题</span></button>' +
-      '<button class="quick-btn" data-action="open-paper"><i style="background:#fff1f2">' + IC.paper + '</i><span>组卷</span></button>' +
-      (isOwner() ? '<button class="quick-btn" data-action="new-student"><i style="background:#e6f7ee">' + IC.plus + '</i><span>新建学生</span></button>' : '') +
-      '</div>';
 
     html += '<h2 class="sec" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">我的学生' +
       '<span style="font-size:11.5px;color:var(--text-weak);font-weight:400;white-space:nowrap">按待复习排序</span></h2>';
@@ -1725,6 +1730,7 @@ body[data-fs="large"]{--fs:1.12}
       }).join('') + '</div>';
     html += '<div id="tList">' + teacherStudentList() + '</div>';
     html += '</div>';
+    html += navBarT(S.tListOnly ? 'students' : 'home');
 
     app.innerHTML = html;
 
@@ -1736,6 +1742,128 @@ body[data-fs="large"]{--fs:1.12}
         if (area) area.innerHTML = teacherStudentList();
       });
     }
+  }
+
+  // 教师端底部导航
+  function navBarT(active) {
+    var items = [
+      { k: 'home',     t: '首页', d: 'M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6H9v6H5a1 1 0 01-1-1z' },
+      { k: 'students', t: '学生', d: 'M4 7h16M4 12h16M4 17h10' },
+      { k: 'add',      t: '加题', d: 'M12 5v14M5 12h14' },
+      { k: 'stats',    t: '统计', d: 'M5 19V10M12 19V5M19 19v-6' },
+      { k: 'mine',     t: '我的', d: 'M12 8.6a3.4 3.4 0 100-6.8 3.4 3.4 0 000 6.8zM4.5 20c1.2-4 4-5.6 7.5-5.6s6.3 1.6 7.5 5.6' }
+    ];
+    var html = '<nav class="navbar">';
+    items.forEach(function (it) {
+      if (it.k === 'add') {
+        html += '<button class="nav-add" data-action="bulk-add" aria-label="加题">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="' + it.d + '"/></svg>' +
+          '</button>';
+        return;
+      }
+      html += '<button class="nav-item' + (active === it.k ? ' on' : '') + '" data-action="nav-t" data-nav-t="' + it.k + '">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + it.d + '"/></svg>' +
+        '<span>' + it.t + '</span></button>';
+    });
+    html += '</nav>';
+    return html;
+  }
+
+  // 教师端「我的」
+  function renderTeacherMine() {
+    var me = S.profile || {};
+    var name = me.name || me.code || '老师';
+    var sts = S.students || [];
+    var ts = teacherStats();
+    var html = '';
+    html += '<div class="topbar"><div class="greet-box"><div class="greet">我的</div></div>' +
+      '<div class="right"><button class="btn tiny" data-action="nav-t" data-nav-t="home">返回首页</button></div></div>';
+    html += '<div class="wrap">';
+    html += '<div class="mine-head"><span class="avatar-lg">' + esc(String(name).slice(0, 1)) + '</span>' +
+      '<div><div class="mine-name">' + esc(name) + '</div>' +
+      '<div class="mine-sub">' + esc(me.code || '') + ' · ' + esc(me.subject || '老师') + '</div></div></div>';
+    html += '<div class="mastery-card">' +
+      '<div class="mastery-label">名下学生</div>' +
+      '<div class="mastery-num">' + sts.length + '</div>' +
+      '<div class="mastery-row"><span>今日待复习 ' + ts.dueTotal + ' 道</span><span>本周新增 ' + ts.weekNew + ' 道</span></div>' +
+      '</div>';
+    html += '<div class="menu-card">' +
+      '<button class="menu-row" data-action="nav-t" data-nav-t="stats"><span class="menu-ic" style="background:#e8f5ff">' + IC.chart + '</span><span>教学统计</span><span class="mv">按章节看</span></button>' +
+      '<button class="menu-row" data-action="nav-t" data-nav-t="settings"><span class="menu-ic" style="background:var(--chip-accent-bg)">' + IC.gear + '</span><span>设置</span><span class="mv">深色 · 字号</span></button>' +
+      '<button class="menu-row" data-action="change-tpin"><span class="menu-ic" style="background:#fff1f2">' + IC.key + '</span><span>改口令</span></button>' +
+      (isOwner() ? '<button class="menu-row" data-action="teacher-admin"><span class="menu-ic" style="background:var(--chip-bg)">' + IC.info + '</span><span>老师管理</span><span class="mv">新建 / 重置</span></button>' : '') +
+      '<div class="menu-row"><span class="menu-ic" style="background:var(--chip-bg)">' + IC.info + '</span><span>关于</span><span class="mv">错题集 v1.0</span></div>' +
+      '</div>';
+    html += '<div class="logout-card"><button data-action="logout">退出登录</button></div>';
+    html += '</div>';
+    html += navBarT('mine');
+    app.innerHTML = html;
+  }
+
+  // 教师端统计
+  function renderTeacherStats() {
+    var sts = S.students || [];
+    var qs = S.questions || [];
+    var ts = teacherStats();
+    var by = {};
+    qs.forEach(function (q) {
+      var k = q.chapter || '未归类';
+      if (!by[k]) by[k] = { total: 0, master: 0 };
+      by[k].total++;
+      if (q.status === '已掌握') by[k].master++;
+    });
+    var keys = Object.keys(by).sort();
+
+    var html = '';
+    html += '<div class="topbar"><div class="greet-box"><div class="greet">统计</div>' +
+      '<div class="greet-sub">名下学生共 ' + qs.length + ' 道错题</div></div>' +
+      '<div class="right"><button class="btn tiny" data-action="nav-t" data-nav-t="home">返回首页</button></div></div>';
+    html += '<div class="wrap">';
+    html += '<div class="ov-card">' +
+      '<div class="ov-item"><b>' + sts.length + '</b><span>学生总数</span></div>' +
+      '<div class="ov-item"><b>' + ts.dueTotal + '</b><span>今日待复习</span></div>' +
+      '<div class="ov-item"><b>' + ts.weekNew + '</b><span>本周新增</span></div>' +
+      '</div>';
+
+    html += '<h2 class="sec">章节掌握度（全年级）</h2>';
+    if (!keys.length) {
+      html += '<div class="empty">还没有错题数据。</div>';
+    } else {
+      keys.forEach(function (k) {
+        var v = by[k], pct = v.total ? Math.round(v.master / v.total * 100) : 0;
+        html += '<div class="chap-row">' +
+          '<div class="chap-top"><span class="chap-name">' + esc(k) + '</span>' +
+          '<span class="chap-meta">' + v.master + '/' + v.total + ' · ' + pct + '%</span></div>' +
+          '<div class="chap-bar"><i style="width:' + pct + '%"></i></div>' +
+          '</div>';
+      });
+    }
+
+    var rank = sts.map(function (s) {
+      var p = ts.per[String(s.id)] || { total: 0, mastered: 0, due: 0 };
+      return {
+        name: s.name || s.code, code: s.code, total: p.total, due: p.due,
+        rate: p.total ? Math.round(p.mastered / p.total * 100) : 0
+      };
+    }).filter(function (x) { return x.total > 0; })
+      .sort(function (a, b) { return a.rate - b.rate || b.due - a.due; })
+      .slice(0, 10);
+
+    html += '<h2 class="sec">掌握率最低的 10 人</h2>';
+    if (!rank.length) {
+      html += '<div class="empty">还没有足够数据。</div>';
+    } else {
+      rank.forEach(function (x, i) {
+        html += '<div class="chap-row">' +
+          '<div class="chap-top"><span class="chap-name">' + (i + 1) + '. ' + esc(x.name) + ' <span style="font-weight:400;color:var(--text-weak)">' + esc(x.code) + '</span></span>' +
+          '<span class="chap-meta">掌握 ' + x.rate + '% · 待复习 ' + x.due + '</span></div>' +
+          '<div class="chap-bar"><i style="width:' + x.rate + '%"></i></div>' +
+          '</div>';
+      });
+    }
+    html += '</div>';
+    html += navBarT('stats');
+    app.innerHTML = html;
   }
 
   // ====== 渲染：教师看某个学生 ======
@@ -3121,6 +3249,15 @@ body[data-fs="large"]{--fs:1.12}
       if (a === 'switch-subject') { switchSubject(el.getAttribute('data-subject')); return; }
       if (a === 'manage-student') { openManageStudent(el.getAttribute('data-id')); return; }
       if (a === 't-filter') { S.tSubject = el.getAttribute('data-subject') || 'all'; renderTeacher(); return; }
+      if (a === 'nav-t') {
+        var tk = el.getAttribute('data-nav-t');
+        if (tk === 'home') { S.view = 'teacher'; S.tListOnly = false; render(); return; }
+        if (tk === 'students') { S.view = 'teacher'; S.tListOnly = true; render(); return; }
+        if (tk === 'stats') { S.view = 'teacherStats'; render(); return; }
+        if (tk === 'mine') { S.view = 'teacherMine'; render(); return; }
+        if (tk === 'settings') { S.view = 'settings'; render(); return; }
+        return;
+      }
       if (a === 'teacher-admin') { openTeacherAdmin(); return; }
       if (a === 'new-teacher') { openNewTeacher(); return; }
       if (a === 'change-tpin') { openChangeTeacherPin(); return; }
@@ -3196,6 +3333,8 @@ body[data-fs="large"]{--fs:1.12}
     if (S.view === 'stats') return renderStats();
     if (S.view === 'settings') return renderSettings();
     if (S.view === 'teacher') return renderTeacher();
+    if (S.view === 'teacherMine') return renderTeacherMine();
+    if (S.view === 'teacherStats') return renderTeacherStats();
     if (S.view === 'teacherStudent') return renderTeacherStudent();
     if (S.view === 'paper') return renderPaper();
     if (S.view === 'paperDoc') return renderPaperDoc();
