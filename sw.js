@@ -1,7 +1,7 @@
 /* 错题集 PWA service worker
    只缓存"壳"：页面本身、manifest、图标。
    Supabase 的 RPC / Storage 请求一律不拦、不缓存 —— 数据必须是实时的。 */
-const CACHE = 'wb-shell-v3';
+const CACHE = 'wb-shell-v4';
 const SHELL = [
   './wrongbook.html',
   './manifest.webmanifest',
