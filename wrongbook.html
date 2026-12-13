@@ -107,6 +107,18 @@ button{font-family:inherit}
   display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
 }
 
+/* 搜索框（学生首页 v2） */
+.search-bar{
+  display:flex;align-items:center;gap:10px;background:#fff;
+  border:1.5px solid #e2e8f0;border-radius:999px;padding:11px 16px;margin-bottom:14px;
+}
+.search-bar svg{width:17px;height:17px;flex:none;color:#94a3b8}
+.search-bar input{
+  width:100%;border:0;outline:none;background:transparent;padding:0;margin:0;
+  font-size:15px;color:#14213d;font-family:inherit;border-radius:0;
+}
+.search-bar input::placeholder{color:#94a3b8}
+
 /* 表单 */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 label{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}
@@ -1039,6 +1051,10 @@ input[type=file]{padding:8px;background:#fafafa}
     html += '<div class="right"><span class="avatar">' + esc(String(name).slice(0, 1)) + '</span>';
     html += '<button class="btn tiny" data-action="change-pin">改口令</button><button class="btn tiny" data-action="logout">退出</button></div></div>';
     html += '<div class="wrap">';
+    html += '<div class="search-bar">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
+      '<input id="searchBox" type="search" placeholder="搜题目、章节、错因" autocomplete="off" value="' + esc(S.searchQuery || '') + '">' +
+      '</div>';
     html += '<div class="filters" style="margin-bottom:12px">' +
       ['物理', '数学'].map(function (sb) {
         return '<button class="chip ' + (S.subject === sb ? 'active' : '') + '" style="padding:8px 18px;font-size:15px" data-action="switch-subject" data-subject="' + sb + '">' + sb + '</button>';
@@ -1049,21 +1065,64 @@ input[type=file]{padding:8px;background:#fafafa}
     html += '<div class="stat"><b class="ok">' + mastered + '</b><span>已掌握</span></div>';
     html += '</div>';
 
-    if (due.length) {
-      html += '<h2 class="sec">今天该复习（' + due.length + '）</h2>';
-      html += due.map(function (q) { return questionCard(q, true); }).join('');
-    } else {
-      html += '<h2 class="sec">今天该复习</h2><div class="empty">今天没有到期的题。</div>';
-    }
-
-    html += '<h2 class="sec">全部错题（' + list.length + '）</h2>';
-    html += '<div class="filters">' + filters + '</div>';
-    html += list.length ? list.map(function (q) { return questionCard(q, false); }).join('')
-                        : '<div class="empty">还没有错题，点右下角「记错题」。</div>';
+    html += '<div id="mainArea">' + studentListHtml() + '</div>';
     html += '</div>';
     html += '<button class="fab" data-action="add-q">＋ 记错题</button>';
 
     app.innerHTML = html;
+
+    var sb = document.getElementById('searchBox');
+    if (sb) {
+      sb.addEventListener('input', function () {
+        S.searchQuery = this.value;
+        var area = document.getElementById('mainArea');
+        if (area) area.innerHTML = studentListHtml();
+      });
+    }
+  }
+
+  // 学生端列表区（含搜索态），单独成函数以便只重绘这一块、输入框不失焦
+  function studentListHtml() {
+    var qs = S.questions || [];
+    var today = todayStr();
+    var q = String(S.searchQuery || '').trim();
+    var filters = ['all', '未掌握', '复习中', '已掌握'].map(function (s) {
+      return '<button class="chip ' + (S.filterStatus === s ? 'active' : '') + '" data-action="filter" data-status="' + s + '">' +
+        (s === 'all' ? '全部' : s) + '</button>';
+    }).join('');
+
+    var list = qs.slice().sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+    if (S.filterStatus !== 'all') {
+      list = list.filter(function (x) { return x.status === S.filterStatus; });
+    }
+
+    // 搜索态：只出结果列表，不显示「今天该复习」
+    if (q) {
+      var lq = q.toLowerCase();
+      var hit = list.filter(function (x) {
+        return String(x.stem || '').toLowerCase().indexOf(lq) >= 0 ||
+               String(x.chapter || '').toLowerCase().indexOf(lq) >= 0 ||
+               String(x.error_type || '').toLowerCase().indexOf(lq) >= 0;
+      });
+      return '<h2 class="sec">搜索结果（' + hit.length + '）</h2>' +
+        (hit.length ? hit.map(function (x) { return questionCard(x, false); }).join('')
+                    : '<div class="empty">没找到，换个词试试</div>');
+    }
+
+    var out = '';
+    var due = qs.filter(function (x) { return x.status !== '已掌握' && x.next_review_on && x.next_review_on <= today; })
+                 .sort(function (a, b) { return String(a.next_review_on).localeCompare(String(b.next_review_on)); });
+    if (due.length) {
+      out += '<h2 class="sec">今天该复习（' + due.length + '）</h2>';
+      out += due.map(function (x) { return questionCard(x, true); }).join('');
+    } else {
+      out += '<h2 class="sec">今天该复习</h2><div class="empty">今天没有到期的题。</div>';
+    }
+    out += '<h2 class="sec">全部错题（' + list.length + '）</h2>';
+    out += '<div class="filters">' + filters + '</div>';
+    out += list.length ? list.map(function (x) { return questionCard(x, false); }).join('')
+                       : '<div class="empty">还没有错题，点右下角「记错题」。</div>';
+    return out;
   }
 
   // ====== 渲染：教师端 ======
