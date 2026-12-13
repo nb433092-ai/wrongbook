@@ -156,10 +156,10 @@ input[type=file]{padding:8px;background:#fafafa}
 .thumb{width:84px;height:84px;flex:none;border-radius:12px;background:#f0f0f0 center/cover no-repeat;object-fit:cover;display:block}
 .qbody{min-width:0;flex:1}
 .qtext{
-  font-size:14.5px;font-weight:600;line-height:1.45;color:#14213d;
+  font-size:calc(14.5px * var(--fs, 1));font-weight:600;line-height:1.45;color:#14213d;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
-.qsub{font-size:12px;color:#64748b;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qsub{font-size:calc(12px * var(--fs, 1));color:#64748b;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .chip{font-size:12px;padding:2px 9px;border-radius:999px;background:#f3f4f6;color:#4b5563;border:1px solid transparent}
 .chip.warn{background:#fef3c7;color:#b45309}
@@ -253,6 +253,43 @@ input[type=file]{padding:8px;background:#fafafa}
 .chap-meta{font-size:12px;color:#64748b;flex:none}
 .chap-bar{height:7px;border-radius:999px;background:#e2e8f0;overflow:hidden}
 .chap-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#2f6df0,#1d4ed8)}
+
+/* 字号三档：只缩放题干与正文（--fs 系数 0.92 / 1 / 1.12） */
+body[data-fs="small"]{--fs:.92}
+body[data-fs="standard"]{--fs:1}
+body[data-fs="large"]{--fs:1.12}
+
+/* 设置页控件 */
+.sw{
+  width:46px;height:27px;border-radius:999px;background:#e2e8f0;position:relative;
+  transition:background .16s;flex:none;margin-left:auto;cursor:pointer;
+}
+.sw::after{
+  content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.25);transition:left .16s;
+}
+.sw.on{background:#2563eb}
+.sw.on::after{left:22px}
+.stepper{display:flex;align-items:center;gap:2px;margin-left:auto}
+.stepper button{
+  width:38px;height:38px;border-radius:10px;border:1.5px solid #e2e8f0;background:#f8fafc;
+  font-size:18px;color:#2563eb;cursor:pointer;font-family:inherit;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+}
+.stepper button:active{background:#eef2ff}
+.stepper .sv{min-width:34px;text-align:center;font-size:15px;font-weight:700;color:#14213d}
+.segs{display:flex;gap:4px;background:#dbe7fd;border-radius:12px;padding:3px;margin-left:auto}
+.segs button{
+  min-width:44px;height:34px;border:0;border-radius:9px;background:none;cursor:pointer;
+  font-family:inherit;font-size:13px;color:#5b6b8c;
+}
+.segs button.on{background:#fff;color:#2563eb;font-weight:600;box-shadow:0 1px 4px rgba(15,23,42,.10)}
+.set-time{
+  margin-left:auto;border:1.5px solid #e2e8f0;background:#f8fafc;border-radius:10px;
+  padding:7px 10px;font-family:inherit;font-size:14px;color:#14213d;
+}
+.hint-line{font-size:12px;color:#94a3b8;padding:0 6px 7px;line-height:1.55}
+.defer-line{font-size:12.5px;color:#b45309;background:#fef3c7;border-radius:12px;padding:9px 12px;margin:2px 0 10px}
 
 /* 弹窗 */
 .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:60;display:flex;align-items:flex-end;justify-content:center;overflow:auto}
@@ -922,6 +959,8 @@ input[type=file]{padding:8px;background:#fafafa}
     localStorage.setItem('wb_token', token);
     localStorage.setItem('wb_role', role);
     localStorage.setItem('wb_profile', JSON.stringify(profile || {}));
+    S.settings = loadSettings();
+    applyFontSize();
   }
   function clearAuth() {
     S.token = null; S.role = null; S.profile = null;
@@ -1114,9 +1153,8 @@ input[type=file]{padding:8px;background:#fafafa}
   // ====== 渲染：学生端 ======
   function renderStudent() {
     var qs = (S.questions || []).slice();
-    var today = todayStr();
-    var due = qs.filter(function (q) { return q.status !== '已掌握' && q.next_review_on && q.next_review_on <= today; })
-                .sort(function (a, b) { return String(a.next_review_on).localeCompare(String(b.next_review_on)); });
+    var dq = dueQueue();
+    var due = dq.shown;
 
     var list = qs.slice().sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
     if (S.filterStatus !== 'all') {
@@ -1140,8 +1178,7 @@ input[type=file]{padding:8px;background:#fafafa}
       '<div class="greet">' + greet + '，' + esc(name) + '</div>' +
       '<div class="greet-sub">' + dueText + '</div>' +
       '</div>';
-    html += '<div class="right"><span class="avatar">' + esc(String(name).slice(0, 1)) + '</span>';
-    html += '<button class="btn tiny" data-action="change-pin">改口令</button><button class="btn tiny" data-action="logout">退出</button></div></div>';
+    html += '<div class="right"><span class="avatar" data-action="nav" data-nav="mine">' + esc(String(name).slice(0, 1)) + '</span></div></div>';
     html += '<div class="wrap">';
     html += '<div class="search-bar">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>' +
@@ -1202,12 +1239,15 @@ input[type=file]{padding:8px;background:#fafafa}
     }
 
     var out = '';
-    if (S.showDue !== false) {
-      var due = qs.filter(function (x) { return x.status !== '已掌握' && x.next_review_on && x.next_review_on <= today; })
-                   .sort(function (a, b) { return String(a.next_review_on).localeCompare(String(b.next_review_on)); });
-      if (due.length) {
-        out += '<h2 class="sec">今天该复习（' + due.length + '）</h2>';
-        out += due.map(function (x) { return questionCard(x, true); }).join('');
+    var st = S.settings || defaultSettings();
+    if (S.showDue !== false && st.remind) {
+      var dq = dueQueue();
+      if (dq.shown.length) {
+        out += '<h2 class="sec">今天该复习（' + dq.shown.length + '）</h2>';
+        out += dq.shown.map(function (x) { return questionCard(x, true); }).join('');
+        if (dq.rest > 0) {
+          out += '<div class="defer-line">还有 ' + dq.rest + ' 道今天到期，按上限顺延到明天，不会丢题</div>';
+        }
       } else {
         out += '<h2 class="sec">今天该复习</h2><div class="empty">今天没有到期的题。</div>';
       }
@@ -1270,8 +1310,9 @@ input[type=file]{padding:8px;background:#fafafa}
       '<div class="mastery-row"><span>错题 ' + total + '</span><span>已掌握 ' + mastered + '</span><span>本周复习 —</span></div>' +
       '</div>';
     html += '<div class="menu-card">' +
-      '<button class="menu-row" data-action="change-pin"><span class="menu-ic" style="background:#eef2ff">🔑</span><span>改口令</span></button>' +
       '<button class="menu-row" data-action="nav" data-nav="stats"><span class="menu-ic" style="background:#e8f5ff">📊</span><span>我的掌握度</span><span class="mv">按章节看</span></button>' +
+      '<button class="menu-row" data-action="nav" data-nav="settings"><span class="menu-ic" style="background:#eef2ff">⚙️</span><span>设置</span><span class="mv">复习 · 字号</span></button>' +
+      '<button class="menu-row" data-action="change-pin"><span class="menu-ic" style="background:#fff1f2">🔑</span><span>改口令</span></button>' +
       '<div class="menu-row"><span class="menu-ic" style="background:#f1f5f9">ℹ️</span><span>关于</span><span class="mv">错题集 v1.0</span></div>' +
       '</div>';
     html += '<div class="logout-card"><button data-action="logout">退出登录</button></div>';
@@ -1313,6 +1354,116 @@ input[type=file]{padding:8px;background:#fafafa}
     html += '</div>';
     html += navBar('stats');
     app.innerHTML = html;
+  }
+
+  // ====== 学生设置（存 localStorage，按学号区分）======
+  function settingsKey() {
+    return 'wb_settings_' + ((S.profile && S.profile.code) || 'anon');
+  }
+  function defaultSettings() {
+    return { remind: true, remindTime: '19:30', dailyLimit: 5, fontSize: 'standard' };
+  }
+  function loadSettings() {
+    var d = defaultSettings(), v = null;
+    try { v = JSON.parse(localStorage.getItem(settingsKey())); } catch (e) { v = null; }
+    if (v && typeof v === 'object') {
+      for (var k in d) { if (v[k] !== undefined && v[k] !== null) d[k] = v[k]; }
+    }
+    var lim = parseInt(d.dailyLimit, 10);
+    d.dailyLimit = isNaN(lim) ? 5 : Math.max(1, Math.min(50, lim));
+    if (['small', 'standard', 'large'].indexOf(d.fontSize) < 0) d.fontSize = 'standard';
+    if (typeof d.remindTime !== 'string' || !d.remindTime) d.remindTime = '19:30';
+    d.remind = !!d.remind;
+    return d;
+  }
+  function saveSettings() {
+    try { localStorage.setItem(settingsKey(), JSON.stringify(S.settings)); } catch (e) {}
+  }
+  function applyFontSize() {
+    document.body.setAttribute('data-fs', (S.settings && S.settings.fontSize) || 'standard');
+  }
+
+  // 今日到期队列：按每日上限截断，只影响显示，不改题目到期数据
+  function dueQueue() {
+    var qs = S.questions || [];
+    var today = todayStr();
+    var all = qs.filter(function (q) { return q.status !== '已掌握' && q.next_review_on && q.next_review_on <= today; })
+                .sort(function (a, b) { return String(a.next_review_on).localeCompare(String(b.next_review_on)); });
+    var lim = Math.max(1, Math.min(50, parseInt((S.settings || {}).dailyLimit, 10) || 5));
+    var shown = all.slice(0, lim);
+    return { all: all, shown: shown, rest: Math.max(0, all.length - lim), lim: lim };
+  }
+
+  // ====== 渲染：设置（学生端）======
+  function renderSettings() {
+    var st = S.settings || defaultSettings();
+    var fsList = [['small', '小'], ['standard', '标准'], ['large', '大']];
+
+    var html = '';
+    html += '<div class="topbar"><div class="greet-box"><div class="greet">设置</div></div>' +
+      '<div class="right"><button class="btn tiny" data-action="nav" data-nav="mine">返回</button></div></div>';
+    html += '<div class="wrap">';
+
+    html += '<h2 class="sec">复习</h2>';
+    html += '<div class="menu-card">' +
+      '<div class="menu-row"><span>复习提醒</span><span class="sw' + (st.remind ? ' on' : '') + '" data-action="set-remind"></span></div>' +
+      '<div class="menu-row"><span>提醒时间</span><input type="time" class="set-time" id="setTime" value="' + esc(st.remindTime) + '"></div>' +
+      '<div class="menu-row"><span>每日复习上限</span><div class="stepper">' +
+        '<button data-action="set-limit" data-step="-1">−</button>' +
+        '<span class="sv">' + st.dailyLimit + '</span>' +
+        '<button data-action="set-limit" data-step="1">+</button>' +
+      '</div></div>' +
+      '</div>';
+    html += '<div class="hint-line">上限只决定首页「今天该复习」显示几道，超出的顺延到明天，题目和到期时间都不改动。提醒时间本轮只保存，暂不做手机推送。</div>';
+
+    html += '<h2 class="sec">显示</h2>';
+    html += '<div class="menu-card"><div class="menu-row"><span>字号大小</span><div class="segs">' +
+      fsList.map(function (x) {
+        return '<button class="' + (st.fontSize === x[0] ? 'on' : '') + '" data-action="set-fs" data-fs-val="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div></div></div>';
+
+    html += '<h2 class="sec">其他</h2>';
+    html += '<div class="menu-card">' +
+      '<button class="menu-row" data-action="clear-cache"><span style="color:#e11d48">清除缓存</span><span class="mv">页面异常时用</span></button>' +
+      '<div class="menu-row"><span>关于错题集</span><span class="mv">v1.0</span></div>' +
+      '</div>';
+
+    html += '</div>';
+    app.innerHTML = html;
+
+    var ti = document.getElementById('setTime');
+    if (ti) {
+      ti.addEventListener('change', function () {
+        S.settings.remindTime = this.value || '19:30';
+        saveSettings();
+        toast('提醒时间已保存：' + S.settings.remindTime);
+      });
+    }
+  }
+
+  function doClearCache() {
+    if (!confirm('清除缓存会清掉离线缓存，清完需要重新登录；设置不会丢。继续？')) return;
+    var jobs = [];
+    if (window.caches && caches.keys) {
+      jobs.push(caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+      }));
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.map(function (r) { return r.unregister(); }));
+      }));
+    }
+    Promise.all(jobs).catch(function () {}).then(function () {
+      try {
+        localStorage.removeItem('wb_token');
+        localStorage.removeItem('wb_role');
+        localStorage.removeItem('wb_profile');
+      } catch (e) {}
+      S.token = ''; S.role = ''; S.profile = null; S.questions = []; S.view = 'login';
+      toast('缓存已清除，请重新登录');
+      render();
+    });
   }
 
   // ====== 渲染：教师端 ======
@@ -2691,8 +2842,21 @@ input[type=file]{padding:8px;background:#fafafa}
         if (nk === 'all') { S.view = 'student'; S.showDue = false; S.searchQuery = ''; render(); return; }
         if (nk === 'stats') { S.view = 'stats'; render(); return; }
         if (nk === 'mine') { S.view = 'mine'; render(); return; }
+        if (nk === 'settings') { S.view = 'settings'; render(); return; }
         return;
       }
+      if (a === 'set-remind') { S.settings.remind = !S.settings.remind; saveSettings(); renderSettings(); return; }
+      if (a === 'set-limit') {
+        var stp = parseInt(el.getAttribute('data-step'), 10) || 0;
+        var nl = (parseInt(S.settings.dailyLimit, 10) || 5) + stp;
+        S.settings.dailyLimit = Math.max(1, Math.min(50, nl));
+        saveSettings(); renderSettings(); return;
+      }
+      if (a === 'set-fs') {
+        S.settings.fontSize = el.getAttribute('data-fs-val') || 'standard';
+        saveSettings(); applyFontSize(); renderSettings(); return;
+      }
+      if (a === 'clear-cache') { doClearCache(); return; }
       if (a === 'close-modal') { closeModal(); return; }
       if (a === 'zoom-image') { openImage(el.getAttribute('data-src')); return; }
       if (a === 'add-q') {
@@ -2791,6 +2955,7 @@ input[type=file]{padding:8px;background:#fafafa}
     if (S.view === 'student') return renderStudent();
     if (S.view === 'mine') return renderMine();
     if (S.view === 'stats') return renderStats();
+    if (S.view === 'settings') return renderSettings();
     if (S.view === 'teacher') return renderTeacher();
     if (S.view === 'teacherStudent') return renderTeacherStudent();
     if (S.view === 'paper') return renderPaper();
@@ -2800,6 +2965,8 @@ input[type=file]{padding:8px;background:#fafafa}
 
   function boot() {
     loadAuth();
+    S.settings = loadSettings();
+    applyFontSize();
     if (S.token && S.role) {
       S.view = (S.role === 'teacher') ? 'teacher' : 'student';
       app.innerHTML = '<div class="loading">加载中…</div>';
