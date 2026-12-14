@@ -295,6 +295,23 @@ function imageSize(b: Uint8Array): { w: number; h: number } | null {
   return null;
 }
 
+function subqText(s: any): string {
+  const q = Array.isArray(s?.Question) ? s.Question : [];
+  const t = q.map((x: any) => String(x?.Text ?? "")).join("").trim();
+  return t || String(s?.subTitle ?? "").trim();
+}
+
+// 把「(1)(2)(3)」小问接到题干末尾：腾讯只把引言放进 stem，小问单独放在 subqs，
+// 前端只读 stem，不接就直接看不到问题（2026-12-14 真实案例：教材变式三小问）
+function withSubQuestions(stem: string, subqs: any[]): string {
+  const lines = (subqs || []).map(subqText).filter((t) => t.length > 0);
+  if (!lines.length) return stem;
+  const already = lines.every((t) => stem.includes(t));
+  if (already) return stem;
+  const body = lines.map((t, i) => `（${i + 1}）${t.replace(/^（\d+）|\(\d+\)/g, "").trim()}`).join("\n");
+  return (stem ? stem.replace(/\s+$/, "") + "\n" : "") + body;
+}
+
 function reviewFlags(stem: string, options: { label: string; text: string }[]) {
   const why: string[] = [];
   const full = stem + " " + options.map((o) => o.text).join(" ");
@@ -364,7 +381,7 @@ function cleanTencent(data: any, scale: { sx: number; sy: number } = { sx: 1, sy
     kept.push(r);
   }
 
-  const stem = kept.map((b) => b.stem).filter(Boolean).join("\n");
+  const stem0 = kept.map((b) => b.stem).filter(Boolean).join("\n");
   const options = kept.flatMap((b) => b.options);
   // 小问里带的图框也要提到顶层，否则前端拿不到图（真实案例：教材变式三小问，图只挂在小问上）
   const subFigures = kept
@@ -377,6 +394,7 @@ function cleanTencent(data: any, scale: { sx: number; sy: number } = { sx: 1, sy
   const analysis = kept.map((b) => b.analysis).filter(Boolean).join("\n");
   const knowledge = kept.map((b) => b.knowledge).filter(Boolean).join("；");
   const subqs = kept.flatMap((b) => b.subqs);
+  const stem = withSubQuestions(stem0, subqs);
 
   warnings.push(...reviewFlags(stem, options));
   if (stem.replace(/\s/g, "").length < 8) warnings.push("题干过短，可能拍错了内容");
@@ -419,10 +437,11 @@ function cleanBaidu(data: any) {
     if (r.stem || r.figures.length) kept.push(r);
   }
 
-  const stem = kept.map((b) => b.stem).filter(Boolean).join("\n");
+  const stem0 = kept.map((b) => b.stem).filter(Boolean).join("\n");
   const options = kept.flatMap((b) => b.options);
   const figures = kept.flatMap((b) => b.figures).map((loc: number[], i: number) => ({ index: i, bbox: loc }));
   const subqs = kept.flatMap((b) => b.subqs);
+  const stem = withSubQuestions(stem0, subqs);
   warnings.push(...reviewFlags(stem, options));
   if (stem.replace(/\s/g, "").length < 8) warnings.push("题干过短，可能拍错了内容");
   return { stem, options, figures, subqs, warnings };
