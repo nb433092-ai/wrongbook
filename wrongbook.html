@@ -2219,7 +2219,7 @@ body[data-fs="large"]{--fs:1.12}
         var thumbName = base + '-thumb.jpg';
         chain = loadImage(file).then(function (img) {
           btn.textContent = '正在上传图片…';
-          var fullCanvas = cropToCanvas(img, cropState, 1600);
+          var fullCanvas = cropToCanvas(img, cropState, 1200);
           var thumbCanvas = cropToCanvas(img, cropState, 400);
           return canvasToBlob(fullCanvas, 0.75).then(function (blob) {
             return uploadFile(blob, fullName);
