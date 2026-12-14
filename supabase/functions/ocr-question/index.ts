@@ -246,6 +246,55 @@ function cornersBox(coord: unknown): number[] | null {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
+// 前端裁图用的是 [x, y, w, h]（按原图像素归一化），腾讯给的是四角坐标且在「处理后图」空间，
+// 所以这里同时做两件事：换算回原图尺寸 + 转成 [x,y,w,h]。
+function toBBoxXYWH(box: number[] | null, sx: number, sy: number): number[] | null {
+  if (!box) return null;
+  const [l, t, r, b] = box;
+  return [Math.round(l * sx), Math.round(t * sy), Math.round((r - l) * sx), Math.round((b - t) * sy)];
+}
+
+// 只读文件头拿原始像素尺寸（不依赖任何图像库）：JPEG(SOFn) / PNG(IHDR) / WebP(VP8X|VP8|VP8L)
+function imageSize(b: Uint8Array): { w: number; h: number } | null {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  // PNG
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+    return { w: dv.getUint32(16), h: dv.getUint32(20) };
+  }
+  // WEBP
+  if (b.length > 30 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
+    const fourcc = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (fourcc === "VP8X" && b.length > 29) {
+      const w = 1 + dv.getUint32(24, true) % 16777216;
+      const h = 1 + (dv.getUint32(27, true) & 0xffffff) % 16777216;
+      return { w, h };
+    }
+    if (fourcc === "VP8 " && b.length > 29) {
+      return { w: dv.getUint16(26, true) & 0x3fff, h: dv.getUint16(28, true) & 0x3fff };
+    }
+    if (fourcc === "VP8L" && b.length > 24) {
+      const bits = dv.getUint32(21, true);
+      return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >> 14) & 0x3fff) };
+    }
+  }
+  // JPEG：扫 SOF0/1/2/3/5/6/7/9/10/11/13/14/15
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const marker = b[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { h: dv.getUint16(i + 5), w: dv.getUint16(i + 7) };
+      }
+      const len = dv.getUint16(i + 2);
+      if (len < 2) break;
+      i += len + 2;
+    }
+  }
+  return null;
+}
+
 function reviewFlags(stem: string, options: { label: string; text: string }[]) {
   const why: string[] = [];
   const full = stem + " " + options.map((o) => o.text).join(" ");
@@ -267,9 +316,10 @@ function okMerge(a: number[] | null, b: number[] | null) {
   return gap >= 0 && gap <= 300;
 }
 
-function cleanTencent(data: any) {
+function cleanTencent(data: any, scale: { sx: number; sy: number } = { sx: 1, sy: 1 }) {
   const info = data?.Response?.QuestionInfo?.[0] ?? {};
   const blocks: any[] = Array.isArray(info.ResultList) ? info.ResultList : [];
+  const { sx, sy } = scale;
   const rows = blocks.map((b) => {
     const raw = (Array.isArray(b.Question) ? b.Question : []).map((s: any) => String(s?.Text ?? "")).join("\n");
     const parsed = splitOptions(fixLabelsOutsideMath(stripTags(raw)));
@@ -278,7 +328,9 @@ function cleanTencent(data: any) {
       stem: parsed.stem,
       options: parsed.options.concat(extra.map((t: string, i: number) => ({ label: String.fromCharCode(65 + i), text: t, box: null }))),
       box: cornersBox(b.Coord),
-      figures: (Array.isArray(b.Figure) ? b.Figure : []).map((f: any) => cornersBox(f?.Coord)).filter(Boolean) as number[][],
+      figures: (Array.isArray(b.Figure) ? b.Figure : [])
+        .map((f: any) => toBBoxXYWH(cornersBox(f?.Coord), sx, sy))
+        .filter(Boolean) as number[][],
       analysis: String(b.AnswerAnalysis ?? "").trim(),
       knowledge: String(b.KnowledgePoints ?? ""),
       subqs: (Array.isArray(b.Question) ? b.Question : []).flatMap((s: any) => (Array.isArray(s?.ResultList) ? s.ResultList : [])),
@@ -314,7 +366,14 @@ function cleanTencent(data: any) {
 
   const stem = kept.map((b) => b.stem).filter(Boolean).join("\n");
   const options = kept.flatMap((b) => b.options);
-  const figures = kept.flatMap((b) => b.figures).map((bbox: number[], i: number) => ({ index: i, bbox }));
+  // 小问里带的图框也要提到顶层，否则前端拿不到图（真实案例：教材变式三小问，图只挂在小问上）
+  const subFigures = kept
+    .flatMap((b) => (Array.isArray(b.subqs) ? b.subqs : []))
+    .flatMap((s: any) => (Array.isArray(s?.Figure) ? s.Figure : []))
+    .map((f: any) => toBBoxXYWH(cornersBox(f?.Coord), sx, sy))
+    .filter(Boolean) as number[][];
+  const allBoxes = kept.flatMap((b) => b.figures).concat(subFigures);
+  const figures = allBoxes.map((bbox: number[], i: number) => ({ index: i, bbox }));
   const analysis = kept.map((b) => b.analysis).filter(Boolean).join("\n");
   const knowledge = kept.map((b) => b.knowledge).filter(Boolean).join("；");
   const subqs = kept.flatMap((b) => b.subqs);
@@ -404,6 +463,7 @@ Deno.serve(async (req) => {
     const bytes = new Uint8Array(await imgRes.arrayBuffer());
     if (bytes.byteLength > MAX_BYTES) return json({ ok: false, error: "IMAGE_TOO_LARGE" }, 413);
     const b64 = toBase64(bytes);
+    const origSize = imageSize(bytes);
 
     const order = FORCE_PROVIDER === "baidu" ? ["baidu", "tencent"]
       : FORCE_PROVIDER === "tencent" ? ["tencent", "baidu"]
@@ -418,7 +478,13 @@ Deno.serve(async (req) => {
       try {
         if (p === "tencent" && hasTencent()) {
           raw = await tencentSplit(b64);
-          cleaned = cleanTencent(raw);
+          // 腾讯坐标在「它处理后那张图」的空间里；前端按原图像素裁图，所以这里按比例换算回原图
+          const tc = raw?.Response?.QuestionInfo?.[0] ?? {};
+          const apiW = Number(tc.Width) || 0;
+          const apiH = Number(tc.Height) || 0;
+          const sx = origSize && apiW ? origSize.w / apiW : 1;
+          const sy = origSize && apiH ? origSize.h / apiH : 1;
+          cleaned = cleanTencent(raw, { sx, sy });
           requestId = String(raw?.Response?.RequestId ?? "");
           vendor = "tencent";
           break;
